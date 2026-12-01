@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import PageHeader from '../PageHeader';
 import { gestaoApi } from '../gestaoApi';
+import { confirmar } from '../confirmar';
 import { useAuth } from '../../context/AuthContext';
 import TaskFormModal from '../components/TaskFormModal';
 import TaskDetailModal from '../components/TaskDetailModal';
@@ -58,8 +59,8 @@ export default function Tarefas() {
 
   async function apagarTodas() {
     if (tasks.length === 0) return;
-    if (!confirm(`Isso vai apagar TODAS as suas ${tasks.length} tarefa(s). Essa ação não tem volta. Quer continuar?`)) return;
-    if (!confirm('Confirmando de novo: TEM CERTEZA que quer apagar todas as suas tarefas?')) return;
+    if (!(await confirmar(`Isso vai apagar TODAS as suas ${tasks.length} tarefa(s). Essa ação não tem volta. Quer continuar?`))) return;
+    if (!(await confirmar('Confirmando de novo: TEM CERTEZA que quer apagar todas as suas tarefas?'))) return;
     setLoading(true);
     try {
       for (const task of tasks) {
@@ -126,8 +127,12 @@ export default function Tarefas() {
                 <button
                   onClick={async (e) => {
                     e.stopPropagation();
-                    if (!confirm(`Apagar a tarefa "${task.title}"? Essa ação não tem volta.`)) return;
-                    await gestaoApi.deleteTask(task.id);
+                    if (!(await confirmar(`Apagar a tarefa "${task.title}"? Essa ação não tem volta.`))) return;
+                    try {
+                      await gestaoApi.deleteTask(task.id);
+                    } catch (err) {
+                      alert(err.message || 'Não consegui apagar a tarefa.');
+                    }
                     load();
                   }}
                   title="Apagar tarefa"

@@ -1,6 +1,7 @@
 // client/src/gestao/components/TaskDetailModal.jsx
 import { useEffect, useRef, useState } from 'react';
 import { gestaoApi } from '../gestaoApi';
+import { confirmar } from '../confirmar';
 
 const STATUS_LABELS = {
   pending: 'Pendente',
@@ -54,8 +55,13 @@ export default function TaskDetailModal({ taskId, onClose, onChanged, onEdit }) 
   }
 
   async function handleDelete() {
-    if (!confirm('Apagar essa tarefa? Essa ação não tem volta.')) return;
-    await gestaoApi.deleteTask(taskId);
+    if (!(await confirmar('Apagar essa tarefa? Essa ação não tem volta.'))) return;
+    try {
+      await gestaoApi.deleteTask(taskId);
+    } catch (err) {
+      alert(err.message || 'Não consegui apagar a tarefa.');
+      return;
+    }
     onChanged();
     onClose();
   }

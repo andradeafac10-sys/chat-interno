@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import PageHeader from '../PageHeader';
 import { gestaoApi } from '../gestaoApi';
+import { confirmar } from '../confirmar';
 import RecurrenceFormModal from '../components/RecurrenceFormModal';
 
 const NAVY = '#7C3AED';
@@ -54,7 +55,7 @@ export default function Rotinas() {
   }
 
   async function apagar(rec) {
-    if (!confirm(`Apagar a rotina "${rec.title}"? O histórico de dias já marcados como feito/não feito some junto.`)) return;
+    if (!(await confirmar(`Apagar a rotina "${rec.title}"? O histórico de dias já marcados como feito/não feito some junto.`))) return;
     try {
       await gestaoApi.deleteRecurrence(rec.id);
       load();
@@ -65,8 +66,8 @@ export default function Rotinas() {
 
   async function apagarTodas() {
     if (recurrences.length === 0) return;
-    if (!confirm(`Isso vai apagar TODAS as ${recurrences.length} rotina(s) cadastradas — de todo mundo, não só as suas. O histórico de dias já marcados feito/não feito também some. Essa ação não tem volta. Quer continuar?`)) return;
-    if (!confirm('Confirmando de novo: TEM CERTEZA que quer apagar todas as rotinas cadastradas?')) return;
+    if (!(await confirmar(`Isso vai apagar TODAS as ${recurrences.length} rotina(s) cadastradas — de todo mundo, não só as suas. O histórico de dias já marcados feito/não feito também some. Essa ação não tem volta. Quer continuar?`))) return;
+    if (!(await confirmar('Confirmando de novo: TEM CERTEZA que quer apagar todas as rotinas cadastradas?'))) return;
     setLoading(true);
     try {
       for (const rec of recurrences) {

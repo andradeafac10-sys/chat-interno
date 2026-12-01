@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { X, Search, Plus } from 'lucide-react';
 import { gestaoApi } from '../gestaoApi';
+import { confirmar } from '../confirmar';
 import RecurrenceFormModal from './RecurrenceFormModal';
 
 const NAVY = '#7C3AED';
@@ -56,7 +57,7 @@ export default function TodasRotinasModal({ onClose, onChanged }) {
   };
 
   const apagar = async (rec) => {
-    if (!confirm(`Apagar a rotina "${rec.title}"? O histórico de dias já marcados como feito/não feito some junto.`)) return;
+    if (!(await confirmar(`Apagar a rotina "${rec.title}"? O histórico de dias já marcados como feito/não feito some junto.`))) return;
     try {
       await gestaoApi.deleteRecurrence(rec.id);
       load();
