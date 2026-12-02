@@ -36,11 +36,9 @@ router.get("/modulos", requireAuth, async (req, res) => {
     );
     const progressoPorModulo = new Map(progresso.map((p) => [p.modulo_id, p]));
 
-    let anteriorConcluido = true; // o primeiro treinamento (que essa pessoa vê) nunca fica bloqueado
     const lista = modulos.map((m) => {
       const meuProgresso = progressoPorModulo.get(m.id) || { video_assistido: false, passou: false, ultima_nota: null, concluido_em: null };
-      const bloqueado = !anteriorConcluido;
-      anteriorConcluido = !!meuProgresso.concluido_em;
+      const bloqueado = false; // sem bloqueio: todos os treinamentos ficam liberados
       return { ...m, progresso: meuProgresso, bloqueado };
     });
 
@@ -95,26 +93,6 @@ router.get("/modulos/:id", requireAuth, async (req, res) => {
         [modulo.id, req.user.id]
       );
       if (acesso.length === 0) return res.status(403).json({ error: "Esse treinamento não é pra você." });
-    }
-
-    // Confere se os treinamentos anteriores (que essa pessoa também pode ver) já foram concluídos
-    const { rows: anteriores } = await pool.query(
-      `SELECT m.id FROM trilha_modulos m
-       WHERE (m.order_index < $1 OR (m.order_index = $1 AND m.id < $2))
-         AND ($4 = true
-              OR NOT EXISTS (SELECT 1 FROM trilha_modulo_destinatarios d WHERE d.modulo_id = m.id)
-              OR EXISTS (SELECT 1 FROM trilha_modulo_destinatarios d WHERE d.modulo_id = m.id AND d.user_id = $3))`,
-      [modulo.order_index, modulo.id, req.user.id, isAdm]
-    );
-    if (anteriores.length > 0) {
-      const { rows: concluidos } = await pool.query(
-        `SELECT COUNT(*)::int AS total FROM trilha_progresso
-         WHERE user_id = $1 AND modulo_id = ANY($2::int[]) AND concluido_em IS NOT NULL`,
-        [req.user.id, anteriores.map((a) => a.id)]
-      );
-      if (concluidos[0].total < anteriores.length) {
-        return res.status(403).json({ error: "Termine os treinamentos anteriores primeiro." });
-      }
     }
 
     const { rows: perguntasOrdenadas } = await pool.query(
