@@ -72,6 +72,7 @@ export const gestaoApi = {
   createRecurrence: (payload) => request('/recurrences', { method: 'POST', body: JSON.stringify(payload) }),
   updateRecurrence: (id, payload) => request(`/recurrences/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
   deleteRecurrence: (id) => request(`/recurrences/${id}`, { method: 'DELETE' }),
+  importarRotinasLideranca: () => request('/recurrences/import-lideranca', { method: 'POST' }),
   generateOccurrencesNow: () => request('/recurrences/generate', { method: 'POST' }),
   minhasRotinas: () => request('/recurrences/minhas'),
   rotinasEquipeHoje: () => request('/recurrences/equipe-hoje'),

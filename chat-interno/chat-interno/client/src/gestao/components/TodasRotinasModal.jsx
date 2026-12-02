@@ -13,6 +13,7 @@ const LABEL_PRIORIDADE = { high: 'Alta', medium: 'Média', low: 'Baixa' };
 function descreverRepeticao(r) {
   if (r.recurrence_type === 'daily') return 'Todos os dias';
   if (r.recurrence_type === 'weekdays') return 'Segunda a sexta';
+  if (r.recurrence_type === 'second_saturday') return '2º sábado do mês';
   if (r.recurrence_type === 'monthly') return `Todo dia ${r.day_of_month} do mês`;
   if (r.recurrence_type === 'specific_days') {
     const dias = [...(r.days_of_week || [])].sort().map((d) => DIAS_SEMANA_LABEL[d]);

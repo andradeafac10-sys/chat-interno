@@ -8,6 +8,7 @@ const RECURRENCE_LABELS = {
   weekdays: 'Dias úteis (seg a sex)',
   specific_days: 'Dias específicos da semana',
   monthly: 'Todo mês (mesmo dia)',
+  second_saturday: '2º sábado do mês',
 };
 const DIAS_SEMANA = [
   { valor: 0, label: 'D' }, { valor: 1, label: 'S' }, { valor: 2, label: 'T' },

@@ -54,6 +54,8 @@ function diaCombina(recorrencia, date) {
       return (recorrencia.days_of_week || []).includes(diaSemana);
     case 'monthly':
       return date.getDate() === recorrencia.day_of_month;
+    case 'second_saturday':
+      return diaSemana === 6 && date.getDate() >= 8 && date.getDate() <= 14;
     default:
       return false;
   }
@@ -171,7 +173,7 @@ router.post('/', async (req, res) => {
     if (priority && !['low', 'medium', 'high'].includes(priority)) {
       return res.status(400).json({ error: 'Prioridade inválida' });
     }
-    if (!['daily', 'weekdays', 'specific_days', 'monthly'].includes(recurrence_type)) {
+    if (!['daily', 'weekdays', 'specific_days', 'monthly', 'second_saturday'].includes(recurrence_type)) {
       return res.status(400).json({ error: 'Tipo de repetição inválido' });
     }
     if (recurrence_type === 'specific_days' && (!days_of_week || days_of_week.length === 0)) {
@@ -267,6 +269,61 @@ router.patch('/:id', async (req, res) => {
   } catch (err) {
     console.error('Erro ao atualizar rotina:', err);
     res.status(500).json({ error: 'Erro ao atualizar rotina' });
+  }
+});
+
+// POST /api/gestao/recurrences/import-lideranca -> apaga TODAS as rotinas atuais e sobe as da liderança
+// (documento "Rotina liderança"). Só mexe em algo se TODAS as pessoas forem encontradas pelo nome.
+router.post('/import-lideranca', async (req, res) => {
+  const { SEG_SEX, SEMANAIS, SABADO_TREINAMENTO, PESSOAS } = require('./rotinasLideranca');
+  const norm = (t) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const client = await pool.connect();
+  try {
+    const { rows: usuarios } = await client.query("SELECT id, name FROM users WHERE active = true AND role = 'admin'");
+    const ids = {};
+    const problemas = [];
+    for (const [chave, busca] of Object.entries(PESSOAS)) {
+      const achados = usuarios.filter((u) => norm(u.name).includes(busca));
+      if (achados.length === 1) ids[chave] = achados[0].id;
+      else problemas.push({ pessoa: chave, encontrados: achados.map((u) => u.name) });
+    }
+    if (problemas.length) {
+      return res.status(409).json({ error: 'Não achei exatamente 1 usuário administrador ativo para: ' + problemas.map((p) => `${p.pessoa} (${p.encontrados.length ? p.encontrados.join(' / ') : 'nenhum'})`).join('; ') + '. Nada foi alterado.', problemas });
+    }
+
+    const hoje = new Date().toISOString().slice(0, 10);
+    const novas = [];
+    for (const [pessoa, itens] of Object.entries(SEG_SEX)) {
+      for (const [ini, fim, titulo, desc] of itens) {
+        novas.push({ pessoa, titulo, desc: [fim ? `Das ${ini} às ${fim}` : null, desc].filter(Boolean).join(' — ') || null, tipo: 'weekdays', dias: [], hora: ini });
+      }
+    }
+    for (const [pessoa, itens] of Object.entries(SEMANAIS)) {
+      for (const [dias, hora, titulo, desc] of itens) {
+        novas.push({ pessoa, titulo, desc: desc || null, tipo: dias.length === 5 ? 'weekdays' : 'specific_days', dias: dias.length === 5 ? [] : dias, hora });
+      }
+      novas.push({ pessoa, titulo: SABADO_TREINAMENTO, desc: null, tipo: 'second_saturday', dias: [], hora: null });
+    }
+
+    await client.query('BEGIN');
+    const { rowCount: apagadas } = await client.query('DELETE FROM task_recurrences');
+    for (const n of novas) {
+      const { rows } = await client.query(
+        `INSERT INTO task_recurrences (title, description, priority, recurrence_type, days_of_week, start_time, start_date, created_by)
+         VALUES ($1,$2,'medium',$3,$4,$5,$6,$7) RETURNING id`,
+        [n.titulo, n.desc, n.tipo, n.dias, n.hora, hoje, req.user.id]
+      );
+      await client.query('INSERT INTO recurrence_assignees (recurrence_id, user_id) VALUES ($1,$2)', [rows[0].id, ids[n.pessoa]]);
+    }
+    await client.query('COMMIT');
+    gerarTodasAsOcorrencias().catch((e) => console.error('[rotinas] erro ao gerar após importação:', e));
+    res.json({ ok: true, apagadas, criadas: novas.length });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    console.error('Erro ao importar rotinas da liderança:', err);
+    res.status(500).json({ error: 'Erro ao importar as rotinas. Nada foi alterado.' });
+  } finally {
+    client.release();
   }
 });
 

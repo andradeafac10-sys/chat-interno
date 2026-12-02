@@ -14,6 +14,7 @@ const LABEL_PRIORIDADE = { high: 'Alta', medium: 'Média', low: 'Baixa' };
 function descreverRepeticao(r) {
   if (r.recurrence_type === 'daily') return 'Todos os dias';
   if (r.recurrence_type === 'weekdays') return 'Segunda a sexta';
+  if (r.recurrence_type === 'second_saturday') return '2º sábado do mês';
   if (r.recurrence_type === 'monthly') return `Todo dia ${r.day_of_month} do mês`;
   if (r.recurrence_type === 'specific_days') {
     const dias = [...(r.days_of_week || [])].sort().map((d) => DIAS_SEMANA_LABEL[d]);
@@ -62,6 +63,18 @@ export default function Rotinas() {
     } catch (err) {
       alert(err.message || 'Não consegui apagar a rotina.');
     }
+  }
+
+  async function importarLideranca() {
+    if (!(await confirmar('Isso APAGA todas as rotinas atuais (de todo mundo, com o histórico) e cria as rotinas da liderança do documento: Cássia, Jéssica, Milena, André, Fernando, Dubiel e Martins. Não tem volta. Continuar?', { ok: 'Apagar e importar' }))) return;
+    setLoading(true);
+    try {
+      const r = await gestaoApi.importarRotinasLideranca();
+      alert(`Pronto: ${r.apagadas} rotina(s) antiga(s) apagada(s) e ${r.criadas} nova(s) criada(s).`);
+    } catch (err) {
+      alert(err.message || 'Não consegui importar as rotinas.');
+    }
+    load();
   }
 
   async function apagarTodas() {
@@ -122,6 +135,9 @@ export default function Rotinas() {
             ))}
           </select>
           <div style={{ display: 'flex', gap: 10 }}>
+            <button style={styles.newBtn} onClick={importarLideranca}>
+              Importar rotinas da liderança
+            </button>
             <button style={styles.deleteAllBtn} onClick={apagarTodas} disabled={recurrences.length === 0}>
               Apagar todas
             </button>
