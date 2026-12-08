@@ -28,6 +28,7 @@ export default function Rotinas() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showForm, setShowForm] = useState(false);
+  const [abertaId, setAbertaId] = useState(null);
   const [editing, setEditing] = useState(null);
   const [filtroResp, setFiltroResp] = useState(''); // id do responsável ('' = todos)
 
@@ -163,38 +164,38 @@ export default function Rotinas() {
         )}
 
         <div style={styles.list}>
-          {recurrencesOrdenadasEFiltradas.map((r) => (
-            <div key={r.id} style={styles.card}>
-              <div style={styles.cardTop}>
-                <span style={{ width: 10, height: 10, borderRadius: '50%', background: CORES_PRIORIDADE[r.priority] || CORES_PRIORIDADE.medium, flexShrink: 0 }} title={`Prioridade ${LABEL_PRIORIDADE[r.priority] || 'Média'}`} />
-                <h3 style={styles.cardTitle}>{r.title}</h3>
-                <span style={r.active ? styles.badgeAtiva : styles.badgeInativa}>
-                  {r.active ? 'Ativa' : 'Pausada'}
-                </span>
-              </div>
-
-              {r.description && <p style={styles.cardDescricao}>{r.description}</p>}
-
-              <div style={styles.cardMeta}>
-                <span>🔁 {descreverRepeticao(r)}</span>
-                {r.start_time && <span>· às {r.start_time.slice(0, 5)}</span>}
-              </div>
-
-              {(r.assignees || []).length > 0 && (
-                <div style={styles.assigneesRow}>
-                  {r.assignees.map((a) => <span key={a.id} style={styles.assigneeChip}>{a.name}</span>)}
+          {recurrencesOrdenadasEFiltradas.map((r) => {
+            const aberta = abertaId === r.id;
+            return (
+              <div key={r.id} style={{ ...styles.card, padding: 0, marginBottom: 6, borderColor: aberta ? NAVY : undefined }}>
+                <div
+                  style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '9px 14px', cursor: 'pointer' }}
+                  onClick={() => setAbertaId(aberta ? null : r.id)}
+                >
+                  <span style={{ width: 9, height: 9, borderRadius: '50%', background: CORES_PRIORIDADE[r.priority] || CORES_PRIORIDADE.medium, flexShrink: 0 }} title={`Prioridade ${LABEL_PRIORIDADE[r.priority] || 'Média'}`} />
+                  <h3 style={{ ...styles.cardTitle, flex: 1, minWidth: 0, fontSize: 13.5, margin: 0 }}>{r.title}</h3>
+                  <span style={{ fontSize: 11.5, color: NAVY, minWidth: 42 }}>{r.start_time ? r.start_time.slice(0, 5) : ''}</span>
+                  {(r.assignees || []).length > 0 && (
+                    <span style={{ display: 'flex', gap: 4 }}>
+                      {r.assignees.map((a) => <span key={a.id} style={styles.assigneeChip}>{a.name}</span>)}
+                    </span>
+                  )}
+                  <span style={r.active ? styles.badgeAtiva : styles.badgeInativa}>{r.active ? 'Ativa' : 'Pausada'}</span>
+                  <div style={{ display: 'flex', gap: 12 }} onClick={(e) => e.stopPropagation()}>
+                    <button style={styles.linkBtn} onClick={() => { setEditing(r); setShowForm(true); }}>Editar</button>
+                    <button style={styles.linkBtn} onClick={() => toggleAtiva(r)}>{r.active ? 'Pausar' : 'Reativar'}</button>
+                    <button style={styles.linkBtnPerigo} onClick={() => apagar(r)}>Apagar</button>
+                  </div>
                 </div>
-              )}
-
-              <div style={styles.cardFooter}>
-                <button style={styles.linkBtn} onClick={() => { setEditing(r); setShowForm(true); }}>Editar</button>
-                <button style={styles.linkBtn} onClick={() => toggleAtiva(r)}>
-                  {r.active ? 'Pausar' : 'Reativar'}
-                </button>
-                <button style={styles.linkBtnPerigo} onClick={() => apagar(r)}>Apagar</button>
+                {aberta && (
+                  <div style={{ padding: '0 14px 12px 35px', fontSize: 12, lineHeight: 1.6, color: 'var(--pagina-texto-2)' }}>
+                    <div>🔁 {descreverRepeticao(r)}{r.start_time ? ` · às ${r.start_time.slice(0, 5)}` : ''}</div>
+                    {r.description && <div>{r.description}</div>}
+                  </div>
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
