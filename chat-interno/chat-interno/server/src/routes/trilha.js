@@ -137,7 +137,7 @@ router.get("/modulos/:id", requireAuth, async (req, res) => {
       perguntas: perguntas.map((p) => ({
         ...p,
         opcoes: opcoesPorPergunta[p.id] || [],
-        minhaTentativa: tentativasPorPergunta.get(p.id) || { tentativas: 0, acertou: false, finalizada: false },
+        minhaTentativa: (() => { const t = tentativasPorPergunta.get(p.id); return t ? { ...t, finalizada: !!t.acertou } : { tentativas: 0, acertou: false, finalizada: false }; })(),
       })),
       progresso: meuProgresso,
       anotacao: anotacaoRows[0]?.texto || "",
@@ -196,8 +196,9 @@ router.post("/perguntas/:perguntaId/responder", requireAuth, async (req, res) =>
       [req.user.id, req.params.perguntaId]
     );
     const atual = atualRows[0] || { tentativas: 0, acertou: false, finalizada: false };
-    if (atual.finalizada) {
-      return res.status(400).json({ error: "Essa pergunta já foi respondida o máximo de vezes permitido." });
+    if (atual.acertou) {
+      // já acertou antes: só confirma, sem contar tentativa nova
+      return res.json({ correto: true, tentativas: atual.tentativas, finalizada: true, podeTentarDeNovo: false });
     }
 
     const { rows: corretaRows } = await pool.query(
@@ -206,7 +207,7 @@ router.post("/perguntas/:perguntaId/responder", requireAuth, async (req, res) =>
     );
     const correto = Number(req.body?.opcaoId) === corretaRows[0]?.id;
     const novasTentativas = atual.tentativas + 1;
-    const finalizada = correto || novasTentativas >= 2; // acertou, ou já eram as 2 tentativas
+    const finalizada = correto; // sem limite de tentativas: só fica finalizada quando acerta
 
     await pool.query(
       `INSERT INTO trilha_pergunta_tentativas (user_id, pergunta_id, tentativas, acertou, finalizada)
@@ -245,7 +246,7 @@ router.post("/modulos/:id/concluir", requireAuth, async (req, res) => {
       [req.user.id, perguntas.map((p) => p.id)]
     );
     const tentativasPorPergunta = new Map(tentativas.map((t) => [t.pergunta_id, t]));
-    const naoFinalizadas = perguntas.filter((p) => !tentativasPorPergunta.get(p.id)?.finalizada);
+    const naoFinalizadas = perguntas.filter((p) => !tentativasPorPergunta.get(p.id)?.acertou);
     if (naoFinalizadas.length > 0) {
       return res.status(400).json({ error: "Ainda tem pergunta sem responder." });
     }
