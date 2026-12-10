@@ -154,6 +154,18 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
     </NavLink>
   );
 
+  // Usuários/Monitoria dentro da Gestão: mesmo visual dos outros itens da Gestão
+  const ItemGestaoView = ({ view, icon: Icon, label }) => (
+    <button
+      onClick={() => irPara(view)}
+      title={colapsado ? label : undefined}
+      className={colapsado ? "flex items-center justify-center py-2 relative" : "flex items-center justify-between py-2 text-[12.5px] text-left"}
+      style={gestaoLinkStyle({ isActive: itemChatAtivo(view) })}
+    >
+      {colapsado ? <Icon size={15} /> : <span className="flex items-center gap-2.5"><Icon size={15} /> {label}</span>}
+    </button>
+  );
+
   const gestaoLinkStyle = ({ isActive }) => ({
     color: isActive ? colors.sidebarText : colors.sidebarTextSecondary,
     fontWeight: isActive ? 600 : 400,
@@ -218,8 +230,8 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
             <ItemGestao to="/gestao/feedbacks" icon={MessageSquareText} label="Alinhamento" />
             <ItemGestao to="/gestao/trilha" icon={GraduationCap} label="Treinamentos" />
             <ItemGestao to="/gestao/reuniao" icon={Video} label="Reuniões" badge={reunioesHoje} />
-            <ItemChat view="users" icon={UserCog} label="Usuários" />
-            <ItemChat view="monitoring" icon={Eye} label="Monitoria" />
+            <ItemGestaoView view="users" icon={UserCog} label="Usuários" />
+            <ItemGestaoView view="monitoring" icon={Eye} label="Monitoria" />
           </div>
           )}
         </>
