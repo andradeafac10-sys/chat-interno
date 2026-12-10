@@ -193,7 +193,6 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
           <ItemChat view="users" icon={UserCog} label="Usuários" />
           <ItemChat view="monitoring" icon={Eye} label="Monitoria" />
           <ItemChat view="chamados" icon={LifeBuoy} label="Chamados" badge={chamadosVencendo} />
-          {ehMaster && <ItemChat view="estrategia" icon={CalendarRange} label="Estratégia da semana" />}
 
           {/* A linha separa só a Gestão do resto do menu */}
           <div className="h-px mx-4 my-2.5" style={{ background: colors.sidebarBorder }} />

@@ -71,7 +71,6 @@ export default function MobileNav({ isAdm, unreadTotal, pendingFeedback, pending
                   <Botao icon={UserCog} label="Usuários" onClick={() => ir("/?view=users")} />
                   <Botao icon={Eye} label="Monitoria" onClick={() => ir("/?view=monitoring")} />
                   <Botao icon={LifeBuoy} label="Chamados" badge={chamadosVencendo} onClick={() => ir("/?view=chamados")} />
-                  {ehMaster && <Botao icon={CalendarRange} label="Estratégia" onClick={() => ir("/?view=estrategia")} />}
                 </div>
               </>
             )}
