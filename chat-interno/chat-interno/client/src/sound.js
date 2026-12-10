@@ -216,3 +216,27 @@ export function playChamadoSound() {
     // navegador bloqueou áudio automático — sem problema, ignora
   }
 }
+
+// Alerta de NOVO CHAMADO (tela cheia): "ding-dong" de duas notas em sino, em loop.
+function playChamadoAlertBeep(ctx) {
+  [{ freq: 880, start: 0, dur: 0.35 }, { freq: 659, start: 0.3, dur: 0.6 }].forEach(({ freq, start, dur }) => {
+    [1, 2].forEach((m) => {
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.type = "sine"; o.frequency.setValueAtTime(freq * m, ctx.currentTime + start);
+      g.gain.setValueAtTime(0.0001, ctx.currentTime + start);
+      g.gain.exponentialRampToValueAtTime(m === 1 ? 0.2 : 0.06, ctx.currentTime + start + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + start + dur);
+      o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + start); o.stop(ctx.currentTime + start + dur);
+    });
+  });
+}
+export function startChamadoAlertLoop() {
+  let ctx = null; let timer = null;
+  try {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    playChamadoAlertBeep(ctx);
+    timer = setInterval(() => { try { if (ctx.state === "suspended") ctx.resume().catch(() => {}); playChamadoAlertBeep(ctx); } catch {} }, 2200);
+  } catch {}
+  return function stop() { if (timer) clearInterval(timer); try { ctx?.close(); } catch {} };
+}

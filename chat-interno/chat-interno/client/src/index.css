@@ -357,3 +357,9 @@ body.tema-escuro [class*="divide-slate-100"] > * + * { border-color: var(--pagin
   border-radius: 16px; background: #241A40; color: #fff; font-size: 12px; text-align: center; border: 0; }
 .mobnav-card-ico { width: 30px; height: 30px; border-radius: 9px; background: #5B21B6; display: flex; align-items: center; justify-content: center; }
 .mobnav-card .mobnav-selo { top: 6px; right: 8px; }
+
+/* Novo chamado: fundo pisca em roxo e menu/faixa piscam */
+@keyframes chamado-alert { 0%,100% { background-color: rgba(0,0,0,.75); } 50% { background-color: rgba(91,33,182,.8); } }
+.chamado-alert { animation: chamado-alert .6s ease-in-out infinite; }
+@keyframes chamado-pisca { 0%,100% { box-shadow: 0 0 0 0 rgba(255,255,255,0); opacity: 1; } 50% { box-shadow: 0 0 0 4px rgba(255,255,255,.45); opacity: .55; } }
+.chamado-pisca { animation: chamado-pisca .9s ease-in-out infinite; }

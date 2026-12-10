@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { LifeBuoy, Plus, Trash2, Search, X, Star } from "lucide-react";
+import { limparChamadosNovos } from "../../chamadoNovoStore";
 import PageHeader from "../PageHeader";
 import { api } from "../../api";
 import { getSocket } from "../../socket";
@@ -104,6 +105,7 @@ export default function Chamados() {
     catch { setErro("Não foi possível carregar os chamados."); }
   }, []);
   useEffect(() => {
+    limparChamadosNovos();
     carregar();
     api.get("/chamados/pessoas").then((r) => setPessoas(r.data)).catch(() => {});
     const t = setInterval(carregar, 30000);

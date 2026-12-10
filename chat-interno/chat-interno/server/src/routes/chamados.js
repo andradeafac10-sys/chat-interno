@@ -47,6 +47,17 @@ async function avisar(req, ids, titulo, prazo) {
     }
   } catch {}
 }
+// Avisa TODOS os administradores ativos (menos quem criou) de um chamado novo
+async function avisarAdmins(req, chamado) {
+  try {
+    const io = req.app.get("io");
+    if (!io) return;
+    const { rows } = await pool.query("SELECT id FROM users WHERE role='admin' AND active=true");
+    const para = (chamado.responsaveis || []).map((r) => r.name || r.nome).filter(Boolean).join(", ") || "sem responsável";
+    const payload = { id: chamado.id, titulo: chamado.titulo, para, criador: req.user.name, prazo: chamado.prazo || null };
+    for (const u of rows) { if (u.id !== req.user.id) io.to(`user-${u.id}`).emit("chamado:novo-admin", payload); }
+  } catch {}
+}
 const um = async (id) => (await pool.query(SELECT + " WHERE c.id=$1", [id])).rows[0];
 const emitir = (req) => { try { req.app.get("io")?.emit("chamados:updated"); } catch {} };
 const PRIO = ["alta", "media", "baixa"];
@@ -84,7 +95,9 @@ router.post("/", async (req, res) => {
   await setResp(rows[0].id, responsaveis);
   emitir(req);
   avisar(req, [...new Set((responsaveis || []).map(Number).filter(Boolean))], String(titulo).trim());
-  res.json(await um(rows[0].id));
+  const novo = await um(rows[0].id);
+  avisarAdmins(req, novo);
+  res.json(novo);
 });
 
 router.patch("/:id", async (req, res) => {

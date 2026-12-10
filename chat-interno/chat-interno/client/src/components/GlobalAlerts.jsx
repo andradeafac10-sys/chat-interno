@@ -4,6 +4,8 @@ import { api } from "../api";
 import { getSocket } from "../socket";
 import AnnouncementOverlay from "./AnnouncementOverlay";
 import ReuniaoAlertOverlay from "./ReuniaoAlertOverlay";
+import ChamadoAlertOverlay from "./ChamadoAlertOverlay";
+import { addChamadoNovo } from "../chamadoNovoStore";
 import AvisosPendentesBanner from "./AvisosPendentesBanner";
 import PerfilObrigatorio from "./PerfilObrigatorio";
 import AlinhamentoBloqueio from "./AlinhamentoBloqueio";
@@ -31,6 +33,8 @@ export function AvisosBarra() {
 export function AlertasTelaCheia() {
   const [announcement, setAnnouncement] = useState(null);
   const [reuniaoAlerta, setReuniaoAlerta] = useState(null);
+  const [chamadoAlerta, setChamadoAlerta] = useState(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     let cancelado = false;
@@ -55,11 +59,14 @@ export function AlertasTelaCheia() {
     const onDeleted = ({ id }) => setAnnouncement((prev) => (prev && prev.id === id ? null : prev));
     const onCleared = () => setAnnouncement(null);
     const onReuniao = (alerta) => setReuniaoAlerta(alerta);
+    const onChamado = (c) => { addChamadoNovo(c.id); setChamadoAlerta(c); };
+    socket.on("chamado:novo-admin", onChamado);
     socket.on("announcement:new", onNew);
     socket.on("announcement:deleted", onDeleted);
     socket.on("maintenance:announcements-cleared", onCleared);
     socket.on("reuniao:alerta-tela", onReuniao);
     return () => {
+      socket.off("chamado:novo-admin", onChamado);
       socket.off("announcement:new", onNew);
       socket.off("announcement:deleted", onDeleted);
       socket.off("maintenance:announcements-cleared", onCleared);
@@ -80,6 +87,9 @@ export function AlertasTelaCheia() {
         }}
       />
       {!announcement && (
+        <ChamadoAlertOverlay alerta={chamadoAlerta} onVer={() => { setChamadoAlerta(null); navigate("/?view=chamados"); }} onClose={() => setChamadoAlerta(null)} />
+      )}
+      {!announcement && !chamadoAlerta && (
         <ReuniaoAlertOverlay
           key={reuniaoAlerta ? `${reuniaoAlerta.reuniaoId}-${reuniaoAlerta.faltam}` : "nenhum"}
           alerta={reuniaoAlerta}

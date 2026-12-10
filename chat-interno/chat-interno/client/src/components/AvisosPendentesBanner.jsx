@@ -4,6 +4,7 @@ import { Bell, Video, MessageSquareText, GraduationCap, Clock, AlertTriangle, Li
 import { mostrarNotificacaoDesktop } from "../notifications";
 import { getSocket } from "../socket";
 import { api } from "../api";
+import { useChamadosNovos } from "../chamadoNovoStore";
 import { useAuth } from "../context/AuthContext";
 
 // Faixa fina e única no topo do chat, com um "pill" clicável pra cada aviso
@@ -14,6 +15,7 @@ export default function AvisosPendentesBanner({ onVerTreinamentos, onVerFeedback
   const isAdm = user?.role === "admin";
   const [contagens, setContagens] = useState({ treinamentos: 0, feedbacks: 0, rotinas: 0, tarefas: 0, chamados: 0 });
   const [reunioesHoje, setReunioesHoje] = useState([]);
+  const chamadosNovos = useChamadosNovos(React);
 
   const carregar = () => {
     api.get("/trilha/pendentes-count")
@@ -98,6 +100,13 @@ export default function AvisosPendentesBanner({ onVerTreinamentos, onVerFeedback
       texto: `${contagens.chamados} chamado${contagens.chamados > 1 ? "s" : ""} vencendo`,
       acao: onVerChamados,
     },
+    isAdm && chamadosNovos > 0 && {
+      chave: "chamados-novos",
+      icone: LifeBuoy,
+      texto: `${chamadosNovos} chamado${chamadosNovos > 1 ? "s" : ""} novo${chamadosNovos > 1 ? "s" : ""}`,
+      acao: onVerChamados,
+      pisca: true,
+    },
   ].filter(Boolean);
 
   if (avisos.length === 0) return null;
@@ -114,7 +123,7 @@ export default function AvisosPendentesBanner({ onVerTreinamentos, onVerFeedback
           <button
             key={aviso.chave}
             onClick={aviso.acao}
-            className="flex items-center gap-1.5 text-[12px] font-semibold rounded-full pl-2.5 pr-3 py-1.5 shrink-0 transition-all hover:brightness-125"
+            className={`${aviso.pisca ? "chamado-pisca " : ""}flex items-center gap-1.5 text-[12px] font-semibold rounded-full pl-2.5 pr-3 py-1.5 shrink-0 transition-all hover:brightness-125`}
             style={{ background: "rgba(255,255,255,0.18)", color: "#FFFFFF" }}
           >
             <Icone size={13} />

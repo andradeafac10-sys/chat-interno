@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useChamadosNovos } from "../chamadoNovoStore";
 import { NavLink, Link, useNavigate, useLocation } from "react-router-dom";
 import {
   MessageCircle, Bell, MessageSquareText, GraduationCap, UserCog, Eye,
@@ -40,6 +41,7 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
   const [pendingTrilha, setPendingTrilha] = useState(0);
   const [reunioesHoje, setReunioesHoje] = useState(0);
   const [chamadosVencendo, setChamadosVencendo] = useState(0);
+  const chamadosNovos = useChamadosNovos(React);
 
   // Recolher o menu (só ícones) — guardado no navegador, então continua do
   // jeito que a pessoa deixou mesmo depois de fechar e abrir de novo.
@@ -93,11 +95,11 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
   const itemChatAtivo = (view) => viewAtual === view;
   const irPara = (view) => navigate(view === "chat" ? "/" : `/?view=${view}`);
 
-  const ItemChat = ({ view, icon: Icon, label, badge }) => (
+  const ItemChat = ({ view, icon: Icon, label, badge, pisca }) => (
     <button
       onClick={() => irPara(view)}
       title={colapsado ? label : undefined}
-      className={colapsado ? "w-full flex items-center justify-center py-2.5 relative transition-colors" : "w-[calc(100%-16px)] mx-2 mb-0.5 rounded-xl flex items-center justify-between gap-2.5 px-3 py-2.5 text-[12.5px] transition-colors"}
+      className={(pisca ? "chamado-pisca " : "") + (colapsado ? "w-full flex items-center justify-center py-2.5 relative transition-colors" : "w-[calc(100%-16px)] mx-2 mb-0.5 rounded-xl flex items-center justify-between gap-2.5 px-3 py-2.5 text-[12.5px] transition-colors")}
       style={{
         color: itemChatAtivo(view) ? colors.sidebarText : colors.sidebarTextSecondary,
         background: itemChatAtivo(view) ? colors.sidebarActive : "transparent",
@@ -202,7 +204,7 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
 
       {isAdm && (
         <>
-          <ItemChat view="chamados" icon={LifeBuoy} label="Chamados" badge={chamadosVencendo} />
+          <ItemChat view="chamados" icon={LifeBuoy} label="Chamados" badge={chamadosVencendo} pisca={chamadosNovos > 0} />
 
           {/* A linha separa só a Gestão do resto do menu */}
           <div className="h-px mx-4 my-2.5" style={{ background: colors.sidebarBorder }} />
