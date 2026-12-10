@@ -190,8 +190,6 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
 
       {isAdm && (
         <>
-          <ItemChat view="users" icon={UserCog} label="Usuários" />
-          <ItemChat view="monitoring" icon={Eye} label="Monitoria" />
           <ItemChat view="chamados" icon={LifeBuoy} label="Chamados" badge={chamadosVencendo} />
 
           {/* A linha separa só a Gestão do resto do menu */}
@@ -220,6 +218,8 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
             <ItemGestao to="/gestao/feedbacks" icon={MessageSquareText} label="Alinhamento" />
             <ItemGestao to="/gestao/trilha" icon={GraduationCap} label="Treinamentos" />
             <ItemGestao to="/gestao/reuniao" icon={Video} label="Reuniões" badge={reunioesHoje} />
+            <ItemChat view="users" icon={UserCog} label="Usuários" />
+            <ItemChat view="monitoring" icon={Eye} label="Monitoria" />
           </div>
           )}
         </>
