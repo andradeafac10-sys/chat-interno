@@ -3,7 +3,7 @@ import { NavLink, Link, useNavigate, useLocation } from "react-router-dom";
 import {
   MessageCircle, Bell, MessageSquareText, GraduationCap, UserCog, Eye,
   ListChecks, LifeBuoy, LayoutDashboard, LayoutGrid, CalendarCheck, ClipboardList, Repeat, Trophy, Users2,
-  Video, CalendarRange, Settings, LogOut, ShieldCheck, Sun, Moon, ChevronLeft, ChevronRight,
+  Video, CalendarRange, Settings, LogOut, ShieldCheck, Sun, Moon, ChevronLeft, ChevronRight, ChevronDown,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { api, fileUrl } from "../api";
@@ -27,6 +27,13 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
   // Estratégia da semana: só o ADM master (André Andrade) enxerga
   const ehMaster = isAdm;
 
+  const [gestaoAberta, setGestaoAberta] = useState(() => {
+    try { return localStorage.getItem("menu_gestao_aberta") !== "0"; } catch { return true; }
+  });
+  const alternarGestao = () => setGestaoAberta((v) => {
+    try { localStorage.setItem("menu_gestao_aberta", v ? "0" : "1"); } catch {}
+    return !v;
+  });
   const [pendingFeedback, setPendingFeedback] = useState(0);
   const [pendingRoutines, setPendingRoutines] = useState(0);
   const [pendingTasks, setPendingTasks] = useState(0);
@@ -124,7 +131,7 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
       to={to}
       end={end}
       title={colapsado ? label : undefined}
-      className={colapsado ? "flex items-center justify-center py-2 relative" : "flex items-center justify-between py-1.5 text-[11.5px]"}
+      className={colapsado ? "flex items-center justify-center py-2 relative" : "flex items-center justify-between py-2 text-[12.5px]"}
       style={gestaoLinkStyle}
     >
       {colapsado ? (
@@ -136,9 +143,9 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
         </>
       ) : (
         <>
-          <span className="flex items-center gap-1.5"><Icon size={12} /> {label}</span>
+          <span className="flex items-center gap-2.5"><Icon size={15} /> {label}</span>
           {badge > 0 && (
-            <span className="font-bold rounded-full px-1.5 min-w-[15px] text-center" style={{ background: "#FFFFFF", color: "#6D28D9", fontSize: 9.5 }}>
+            <span className="font-bold rounded-full px-1.5 min-w-[15px] text-center" style={{ background: "#FFFFFF", color: "#6D28D9", fontSize: 10 }}>
               {badge}
             </span>
           )}
@@ -192,10 +199,18 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
           <div className="h-px mx-4 my-2.5" style={{ background: colors.sidebarBorder }} />
 
           {!colapsado && (
-            <div className="px-4 py-2.5 text-[12.5px] flex items-center gap-2.5" style={{ color: colors.sidebarTextSecondary }}>
-              <LayoutDashboard size={15} /> Gestão
-            </div>
+            <button
+              type="button"
+              onClick={alternarGestao}
+              title={gestaoAberta ? "Recolher Gestão" : "Expandir Gestão"}
+              className="w-full px-4 py-2.5 text-[12.5px] flex items-center gap-2.5 text-left"
+              style={{ color: colors.sidebarTextSecondary }}
+            >
+              <LayoutDashboard size={15} /> <span className="flex-1">Gestão</span>
+              {gestaoAberta ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+            </button>
           )}
+          {(colapsado || gestaoAberta) && (
           <div className={colapsado ? "flex flex-col items-center" : "flex flex-col ml-[27px] pl-5"} style={colapsado ? {} : { borderLeft: "1px solid #4C1D95" }}>
             <ItemGestao to="/gestao" end icon={LayoutGrid} label="Dashboard Rotinas" />
             <ItemGestao to="/gestao/minha-rotina" icon={CalendarCheck} label="Minha Rotina" badge={pendingRoutines} />
@@ -207,6 +222,7 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
             <ItemGestao to="/gestao/trilha" icon={GraduationCap} label="Treinamentos" />
             <ItemGestao to="/gestao/reuniao" icon={Video} label="Reuniões" badge={reunioesHoje} />
           </div>
+          )}
         </>
       )}
 
