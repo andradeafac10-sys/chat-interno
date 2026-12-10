@@ -73,18 +73,8 @@ function Form({ inicial, pessoas, onSalvar, onClose }) {
             })}
           </div>
         </div>
-        <div><label className="text-xs opacity-70">Chamado</label><textarea rows={2} className="w-full rounded-lg px-3 py-2 mt-1" style={inp} value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} /></div>
-        <div><label className="text-xs opacity-70">Obrigação (o que precisa ser entregue)</label><textarea rows={2} className="w-full rounded-lg px-3 py-2 mt-1" style={inp} value={f.obrigacao} onChange={(e) => setF({ ...f, obrigacao: e.target.value })} /></div>
+        <div><label className="text-xs opacity-70">Chamado (escreva tudo aqui)</label><textarea rows={5} className="w-full rounded-lg px-3 py-2 mt-1" style={inp} value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} /></div>
         <div className="flex flex-wrap gap-4">
-          <div>
-            <label className="text-xs opacity-70">Prioridade</label>
-            <div className="flex gap-1.5 mt-1">
-              {Object.entries(PRIO).map(([k, v]) => (
-                <button type="button" key={k} onClick={() => setF({ ...f, prioridade: k })} className="px-3 py-1.5 rounded-lg text-xs font-bold"
-                  style={f.prioridade === k ? { background: v.cor, color: "#fff" } : { background: v.bg, color: v.cor }}>{v.label}</button>
-              ))}
-            </div>
-          </div>
           <div><label className="text-xs opacity-70">Prazo</label><input type="datetime-local" className="block rounded-lg px-3 py-2 mt-1" style={inp} value={f.prazo} onChange={(e) => setF({ ...f, prazo: e.target.value })} /></div>
         </div>
         {erro && <p className="text-red-500 text-xs">{erro}</p>}
@@ -102,7 +92,6 @@ export default function Chamados() {
   const [pessoas, setPessoas] = useState([]);
   const [busca, setBusca] = useState("");
   const [quem, setQuem] = useState("");
-  const [prio, setPrio] = useState("");
   const [filtroStatus, setFiltroStatus] = useState("abertos"); // abertos | todos | concluido
   const { user } = useAuth();
   const [soMeus, setSoMeus] = useState(() => { try { return localStorage.getItem("chamados:soMeus") === "1"; } catch { return false; } });
@@ -132,13 +121,11 @@ export default function Chamados() {
       (filtroStatus === "todos" || (filtroStatus === "concluido" ? c.status === "concluido" : c.status !== "concluido")) &&
       (!soMeus || c.responsaveis.some((r) => r.id === user.id)) &&
       (!quem || c.responsaveis.some((r) => String(r.id) === quem)) &&
-      (!prio || c.prioridade === prio) &&
       (!q || `${c.titulo} ${c.obrigacao} ${c.responsaveis.map((r) => r.name).join(" ")}`.toLowerCase().includes(q)));
-  }, [lista, busca, quem, prio, filtroStatus, soMeus, user.id]);
+  }, [lista, busca, quem, filtroStatus, soMeus, user.id]);
 
   const meusAbertos = lista.filter((c) => c.status !== "concluido" && c.responsaveis.some((r) => r.id === user.id)).length;
   const abertos = lista.filter((c) => c.status !== "concluido");
-  const altas = abertos.filter((c) => c.prioridade === "alta").length;
   const vencendo = abertos.filter((c) => c.prazo && new Date(c.prazo) <= new Date(Date.now() + 2 * 86400000)).length;
   const mes = new Date(); mes.setDate(1); mes.setHours(0, 0, 0, 0);
   const concluidosMes = lista.filter((c) => c.status === "concluido" && c.concluido_em && new Date(c.concluido_em) >= mes).length;
@@ -152,11 +139,10 @@ export default function Chamados() {
 
   return (
     <div className="flex flex-col h-full min-h-0 flex-1 w-full min-w-0">
-      <PageHeader icon={LifeBuoy} title="Chamados" subtitle="Visível apenas para administradores · responsável, prioridade, obrigação e prazo" />
+      <PageHeader icon={LifeBuoy} title="Chamados" subtitle="Visível apenas para administradores · responsável e prazo" />
       <div className="flex-1 overflow-auto p-3 md:p-5">
         <div className="flex flex-wrap gap-3 mb-4">
           <Card n={abertos.length} t="Em aberto" />
-          <Card n={altas} t="Prioridade alta" cor="#DC2626" />
           <Card n={vencendo} t="Vencendo em até 2 dias" cor="#DC2626" />
           <Card n={concluidosMes} t="Concluídos no mês" cor="#16A34A" />
         </div>
@@ -174,10 +160,6 @@ export default function Chamados() {
             <option value="">Todos os responsáveis</option>
             {pessoas.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
-          <select value={prio} onChange={(e) => setPrio(e.target.value)} className="px-3 py-2 rounded-lg text-sm" style={inp}>
-            <option value="">Todas as prioridades</option>
-            {Object.entries(PRIO).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-          </select>
           <select value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)} className="px-3 py-2 rounded-lg text-sm" style={inp}>
             <option value="abertos">Em aberto</option><option value="concluido">Concluídos</option><option value="todos">Todos</option>
           </select>
@@ -189,21 +171,19 @@ export default function Chamados() {
           <table className="w-full text-sm min-w-[860px]" style={{ color: "var(--pagina-texto-1)" }}>
             <thead>
               <tr className="text-left text-xs uppercase tracking-wide" style={{ background: "#5B21B6", color: "#fff" }}>
-                <th className="px-3 py-2.5 w-44">Responsável</th><th className="px-3 py-2.5 w-24">Prioridade</th><th className="px-3 py-2.5">Chamado</th>
-                <th className="px-3 py-2.5 w-72">Obrigação</th><th className="px-3 py-2.5 w-32">Prazo</th><th className="px-3 py-2.5 w-36">Status</th><th className="w-24" />
+                <th className="px-3 py-2.5 w-44">Responsável</th><th className="px-3 py-2.5">Chamado</th>
+                <th className="px-3 py-2.5 w-32">Prazo</th><th className="px-3 py-2.5 w-36">Status</th><th className="w-24" />
               </tr>
             </thead>
             <tbody>
               {vis.map((c) => {
-                const pz = formatarPrazo(c.prazo), feito = c.status === "concluido", pr = PRIO[c.prioridade];
+                const pz = formatarPrazo(c.prazo), feito = c.status === "concluido";
                 return (
-                  <tr key={c.id} style={{ borderTop: "1px solid var(--pagina-borda-suave)", background: c.prioridade === "alta" && !feito ? "rgba(124,58,237,.08)" : undefined, opacity: feito ? 0.55 : 1 }}>
+                  <tr key={c.id} style={{ borderTop: "1px solid var(--pagina-borda-suave)", opacity: feito ? 0.55 : 1 }}>
                     <td className="px-3 py-2.5">
                       <div className="flex flex-wrap gap-1">{c.responsaveis.map((r) => <span key={r.id} className="text-[11.5px] rounded-full px-2 py-0.5" style={{ background: "rgba(124,58,237,.15)", color: "var(--pagina-texto-1)" }}>{r.name}</span>)}</div>
                     </td>
-                    <td className="px-3 py-2.5"><span className="text-[11px] font-bold rounded-full px-2.5 py-1" style={{ background: pr.bg, color: pr.cor }}>{pr.label}</span></td>
-                    <td className="px-3 py-2.5"><div className={`font-semibold ${feito ? "line-through" : ""}`}>{c.titulo}</div>{c.criado_por && <div className="text-[11.5px]" style={{ color: "var(--pagina-texto-2)" }}>Aberto por {c.criado_por}</div>}</td>
-                    <td className="px-3 py-2.5" style={{ color: "var(--pagina-texto-2)" }}>{c.obrigacao}</td>
+                    <td className="px-3 py-2.5"><div className={`font-semibold ${feito ? "line-through" : ""}`}>{c.titulo}</div>{c.obrigacao && <div className="text-[12.5px] whitespace-pre-wrap" style={{ color: "var(--pagina-texto-2)" }}>{c.obrigacao}</div>}{c.criado_por && <div className="text-[11.5px]" style={{ color: "var(--pagina-texto-2)" }}>Aberto por {c.criado_por}</div>}</td>
                     <td className="px-3 py-2.5" style={{ color: pz.urgente && !feito ? "#DC2626" : undefined, fontWeight: pz.urgente && !feito ? 700 : undefined }}>{pz.texto}{pz.vencido && !feito ? " (vencido)" : ""}</td>
                     <td className="px-3 py-2.5">
                       <select value={c.status} onChange={(e) => patch(c.id, { status: e.target.value })} className="rounded-lg px-2 py-1 text-xs" style={inp}>
@@ -217,19 +197,18 @@ export default function Chamados() {
                   </tr>
                 );
               })}
-              {!vis.length && <tr><td colSpan={7} className="px-3 py-10 text-center opacity-50">Nenhum chamado por aqui.</td></tr>}
+              {!vis.length && <tr><td colSpan={5} className="px-3 py-10 text-center opacity-50">Nenhum chamado por aqui.</td></tr>}
             </tbody>
           </table>
         </div>
         {/* Celular: cada chamado vira um cartão, sem tabela com rolagem lateral */}
         <div className="md:hidden flex flex-col gap-3">
           {vis.map((c) => {
-            const pz = formatarPrazo(c.prazo), feito = c.status === "concluido", pr = PRIO[c.prioridade];
+            const pz = formatarPrazo(c.prazo), feito = c.status === "concluido";
             return (
-              <div key={c.id} className="rounded-2xl p-3.5" style={{ background: "var(--pagina-cartao)", border: "1px solid var(--pagina-borda-suave)", opacity: feito ? 0.55 : 1, borderLeft: c.prioridade === "alta" && !feito ? "4px solid #7C3AED" : undefined }}>
+              <div key={c.id} className="rounded-2xl p-3.5" style={{ background: "var(--pagina-cartao)", border: "1px solid var(--pagina-borda-suave)", opacity: feito ? 0.55 : 1 }}>
                 <div className="flex items-start justify-between gap-2">
                   <div className={`font-semibold text-[15px] leading-snug ${feito ? "line-through" : ""}`} style={{ color: "var(--pagina-texto-1)" }}>{c.titulo}</div>
-                  <span className="text-[11px] font-bold rounded-full px-2.5 py-1 shrink-0" style={{ background: pr.bg, color: pr.cor }}>{pr.label}</span>
                 </div>
                 {c.criado_por && <div className="text-[11.5px] mt-0.5" style={{ color: "var(--pagina-texto-2)" }}>Aberto por {c.criado_por}</div>}
                 {c.obrigacao && <p className="text-[13px] mt-2 whitespace-pre-wrap break-words" style={{ color: "var(--pagina-texto-2)" }}>{c.obrigacao}</p>}
