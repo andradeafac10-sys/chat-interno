@@ -181,55 +181,13 @@ export default function VisaoGeral() {
             </div>
           </div>
 
-          <div className="vg-2col" style={{ marginBottom: 16 }}>
-            <div style={styles.listCard}>
-              <div style={styles.listCardHeader}>
-                <Clock size={15} color="#EA4E1B" />
-                <span style={styles.listCardTitulo}>Rotinas que precisam de atenção</span>
-              </div>
-              <div style={{ borderTop: '1px solid #EEF1F4' }}>
-                {hoje.atencao.length === 0 && <div style={styles.listaVazia}>Nada atrasado agora. 🎉</div>}
-                {hoje.atencao.map((r) => (
-                  <div key={r.id} style={styles.listItem}>
-                    <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#EA4E1B', flexShrink: 0 }} />
-                    <span style={styles.listItemNome}>
-                      {r.title}
-                      {r.count > 1 && <span style={{ color: '#98A2B3', fontWeight: 400 }}> · {r.count} pessoas</span>}
-                    </span>
-                    <span style={{ ...styles.listItemHora, color: '#EA4E1B', fontWeight: 700 }}>{fmtHora(r.start_time)}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div style={styles.listCard}>
-              <div style={styles.listCardHeader}>
-                <Clock size={15} color="#7C3AED" />
-                <span style={styles.listCardTitulo}>Próximas rotinas</span>
-              </div>
-              <div style={{ borderTop: '1px solid #EEF1F4' }}>
-                {hoje.proximas.length === 0 && <div style={styles.listaVazia}>Nada agendado depois de agora.</div>}
-                {hoje.proximas.map((r) => (
-                  <div key={r.id} style={styles.listItem}>
-                    <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#7C3AED', flexShrink: 0 }} />
-                    <span style={styles.listItemNome}>
-                      {r.title}
-                      {r.count > 1 && <span style={{ color: '#98A2B3', fontWeight: 400 }}> · {r.count} pessoas</span>}
-                    </span>
-                    <span style={styles.listItemHora}>{fmtHora(r.start_time)}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="vg-2col">
+          <div>
             <div style={styles.listCard}>
               <div style={styles.listCardHeader}>
                 <Users size={15} color="#7C3AED" />
                 <span style={styles.listCardTitulo}>Desempenho da equipe</span>
               </div>
-              <div style={{ borderTop: '1px solid #EEF1F4', padding: '4px 18px', maxHeight: 340, overflowY: 'auto' }}>
+              <div style={{ borderTop: '1px solid #EEF1F4', padding: '4px 18px' }}>
                 {ranking.length === 0 && <div style={styles.listaVazia}>Ninguém com rotina nesse período.</div>}
                 {ranking.map((r, i) => (
                   <button
@@ -257,26 +215,6 @@ export default function VisaoGeral() {
               </div>
             </div>
 
-            <div style={styles.listCard}>
-              <div style={styles.listCardHeader}>
-                <Activity size={15} color="#7C3AED" />
-                <span style={styles.listCardTitulo}>Atividade recente</span>
-              </div>
-              <div style={{ borderTop: '1px solid #EEF1F4' }}>
-                {hoje.recentes.length === 0 && <div style={styles.listaVazia}>Nenhuma rotina concluída ainda.</div>}
-                {hoje.recentes.map((r) => (
-                  <div key={r.id} style={styles.listItem}>
-                    <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#ECFDF3', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      <CheckCircle2 size={13} color="#16A34A" />
-                    </span>
-                    <span style={styles.listItemNome}>
-                      <b>{r.user_name}</b> concluiu "{r.title}"
-                    </span>
-                    <span style={styles.listItemHora}>{fmtRelativo(r.done_at)}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
           </div>
         </>
       )}
