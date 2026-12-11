@@ -244,9 +244,7 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
           {(colapsado || gestaoAberta) && (
           <div className={colapsado ? "flex flex-col items-center" : "flex flex-col ml-[27px] pl-5"} style={colapsado ? {} : { borderLeft: "1px solid #4C1D95" }}>
             <ItemGestao to="/gestao" end icon={LayoutGrid} label="Dashboard Rotinas" />
-            <ItemGestao to="/gestao/tarefas" icon={ClipboardList} label="Tarefas" badge={pendingTasks} />
             <ItemGestao to="/gestao/demandas" icon={ListChecks} label="Demandas" />
-            <ItemGestao to="/gestao/tarefas-equipe" icon={Users2} label="Dashboard Tarefas" />
             <ItemGestao to="/gestao/rotinas" icon={Repeat} label="Rotinas" />
             <ItemGestao to="/gestao/feedbacks" icon={MessageSquareText} label="Alinhamento" />
             <ItemGestao to="/gestao/trilha" icon={GraduationCap} label="Treinamentos" />

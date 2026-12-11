@@ -57,9 +57,7 @@ export default function MobileNav({ isAdm, unreadTotal, pendingFeedback, pending
                 <div className="mobnav-grid">
                   <Botao icon={LayoutGrid} label="Dashboard Rotinas" onClick={() => ir("/gestao")} />
                   <Botao icon={CalendarCheck} label="Minha Rotina" badge={pendingRoutines} onClick={() => ir("/gestao/minha-rotina")} />
-                  <Botao icon={ClipboardList} label="Tarefas" badge={pendingTasks} onClick={() => ir("/gestao/tarefas")} />
                   <Botao icon={ListChecks} label="Demandas" onClick={() => ir("/gestao/demandas")} />
-                  <Botao icon={Users2} label="Dashboard Tarefas" onClick={() => ir("/gestao/tarefas-equipe")} />
                   <Botao icon={Repeat} label="Rotinas" onClick={() => ir("/gestao/rotinas")} />
                   <Botao icon={MessageSquareText} label="Alinhamentos (equipe)" onClick={() => ir("/gestao/feedbacks")} />
                   <Botao icon={GraduationCap} label="Treinamentos" onClick={() => ir("/gestao/trilha")} />
