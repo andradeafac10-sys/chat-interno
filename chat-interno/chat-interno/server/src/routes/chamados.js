@@ -39,7 +39,7 @@ async function avisar(req, ids, titulo, prazo) {
   try {
     const io = req.app.get("io");
     for (const uid of ids) {
-      if (uid === req.user.id) continue;
+      if (uid === req.user.id || semAviso((await pool.query("SELECT name FROM users WHERE id=$1", [uid])).rows[0]?.name)) continue;
       io?.to(`user-${uid}`).emit("chamado:novo", {
         titulo: "Novo chamado para você",
         corpo: `${req.user.name}: ${titulo}`,
@@ -52,12 +52,14 @@ async function avisarAdmins(req, chamado) {
   try {
     const io = req.app.get("io");
     if (!io) return;
-    const { rows } = await pool.query("SELECT id FROM users WHERE role='admin' AND active=true");
+    const { rows } = await pool.query("SELECT id, name FROM users WHERE role='admin' AND active=true");
     const para = (chamado.responsaveis || []).map((r) => r.name || r.nome).filter(Boolean).join(", ") || "sem responsável";
     const payload = { id: chamado.id, titulo: chamado.titulo, para, criador: req.user.name, prazo: chamado.prazo || null };
-    for (const u of rows) { if (u.id !== req.user.id) io.to(`user-${u.id}`).emit("chamado:novo-admin", payload); }
+    for (const u of rows) { if (u.id !== req.user.id && !semAviso(u.name)) io.to(`user-${u.id}`).emit("chamado:novo-admin", payload); }
   } catch {}
 }
+// Usuários que não recebem avisos de chamados (pedido do André): Kamila
+const semAviso = (nome) => /kamila/i.test(String(nome || "").normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
 const um = async (id) => (await pool.query(SELECT + " WHERE c.id=$1", [id])).rows[0];
 const emitir = (req) => { try { req.app.get("io")?.emit("chamados:updated"); } catch {} };
 const PRIO = ["alta", "media", "baixa"];
@@ -78,6 +80,7 @@ router.get("/pessoas", async (req, res) => {
 
 // Para a faixa de avisos: chamados em aberto que vencem em até 2 dias (ou já venceram) e são meus
 router.get("/vencendo-count", async (req, res) => {
+  if (semAviso(req.user.name)) return res.json({ count: 0 });
   const { rows } = await pool.query(
     `SELECT COUNT(*)::int AS count FROM chamados c
      WHERE c.status <> 'concluido' AND c.prazo IS NOT NULL AND c.prazo <= now() + interval '2 days'
