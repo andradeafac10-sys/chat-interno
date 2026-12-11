@@ -158,12 +158,12 @@ export default function VisaoGeral() {
             {kpis.map((k) => (
               <div key={k.label} style={styles.kpiCard}>
                 <div className="vg-ico" style={{ borderRadius: '50%', background: k.corFundo, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <k.icon size={28} color={k.corIcone} />
+                  <k.icon size={19} color={k.corIcone} />
                 </div>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 13, color: 'var(--pagina-texto-2)', marginBottom: 4 }}>{k.label}</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--pagina-texto-2)', marginBottom: 3 }}>{k.label}</div>
                   <div className="vg-num" style={{ fontWeight: 700, color: k.corNumero, lineHeight: 1 }}>{k.valor}</div>
-                  <div style={{ fontSize: 12, color: 'var(--pagina-texto-2)', marginTop: 4 }}>{k.sub}</div>
+                  <div style={{ fontSize: 10.5, color: 'var(--pagina-texto-2)', marginTop: 3 }}>{k.sub}</div>
                 </div>
               </div>
             ))}
@@ -234,11 +234,12 @@ export default function VisaoGeral() {
 
 const CSS_RESPONSIVO = `
 .vg-pad { padding: 24px 28px 30px; }
-.vg-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+.vg-kpis { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
 .vg-2col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.vg-ico { width: 72px; height: 72px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.vg-num { font-size: 34px; }
-@media (max-width: 1100px) { .vg-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.vg-ico { width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.vg-num { font-size: 24px; }
+.vg-ico svg { width: 19px; height: 19px; }
+@media (max-width: 1280px) { .vg-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 767px) {
   .vg-pad { padding: 16px 14px 24px; }
   .vg-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -377,8 +378,8 @@ const styles = {
   calendarioInput: { padding: '7px 10px', borderRadius: 7, border: '1px solid #DDE3EA', fontSize: 13 },
   calendarioBtn: { padding: '8px 16px', borderRadius: 7, border: 'none', background: '#7C3AED', color: 'var(--pagina-cartao)', fontSize: 13, fontWeight: 600, cursor: 'pointer' },
   kpiCard: {
-    minHeight: 140, background: 'var(--pagina-cartao)', border: '1px solid #E4E8EE', borderRadius: 12,
-    boxShadow: '0 1px 3px rgba(16,24,40,0.06)', padding: 20, display: 'flex', alignItems: 'center', gap: 16,
+    minHeight: 74, background: 'var(--pagina-cartao)', border: '1px solid #E4E8EE', borderRadius: 12,
+    boxShadow: '0 1px 3px rgba(16,24,40,0.06)', padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10,
     transition: 'box-shadow 150ms ease, transform 150ms ease',
   },
   progressCard: {
