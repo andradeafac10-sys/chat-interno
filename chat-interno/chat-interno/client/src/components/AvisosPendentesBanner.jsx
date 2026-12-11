@@ -123,7 +123,7 @@ export default function AvisosPendentesBanner({ onVerTreinamentos, onVerFeedback
           <button
             key={aviso.chave}
             onClick={aviso.acao}
-            className={`${aviso.pisca ? "chamado-pisca " : ""}flex items-center gap-1.5 text-[12px] font-semibold rounded-full pl-2.5 pr-3 py-1.5 shrink-0 transition-all hover:brightness-125`}
+            className={`chamado-pisca flex items-center gap-1.5 text-[12px] font-semibold rounded-full pl-2.5 pr-3 py-1.5 shrink-0 transition-all hover:brightness-125`}
             style={{ background: "rgba(255,255,255,0.18)", color: "#FFFFFF" }}
           >
             <Icone size={13} />
