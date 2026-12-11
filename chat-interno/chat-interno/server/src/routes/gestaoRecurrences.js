@@ -54,6 +54,8 @@ function diaCombina(recorrencia, date) {
       return (recorrencia.days_of_week || []).includes(diaSemana);
     case 'monthly':
       return date.getDate() === recorrencia.day_of_month;
+    case 'monthly_days':
+      return (recorrencia.days_of_week || []).includes(date.getDate());
     case 'second_saturday':
       return diaSemana === 6 && date.getDate() >= 8 && date.getDate() <= 14;
     default:
@@ -173,11 +175,14 @@ router.post('/', async (req, res) => {
     if (priority && !['low', 'medium', 'high'].includes(priority)) {
       return res.status(400).json({ error: 'Prioridade inválida' });
     }
-    if (!['daily', 'weekdays', 'specific_days', 'monthly', 'second_saturday'].includes(recurrence_type)) {
+    if (!['daily', 'weekdays', 'specific_days', 'monthly', 'monthly_days', 'second_saturday'].includes(recurrence_type)) {
       return res.status(400).json({ error: 'Tipo de repetição inválido' });
     }
     if (recurrence_type === 'specific_days' && (!days_of_week || days_of_week.length === 0)) {
       return res.status(400).json({ error: 'Escolha pelo menos um dia da semana' });
+    }
+    if (recurrence_type === 'monthly_days' && (!Array.isArray(days_of_week) || days_of_week.length === 0)) {
+      return res.status(400).json({ error: 'Escolha pelo menos um dia do mês' });
     }
     if (recurrence_type === 'monthly' && !day_of_month) {
       return res.status(400).json({ error: 'Escolha o dia do mês' });
@@ -192,7 +197,7 @@ router.post('/', async (req, res) => {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
       [
         title.trim(), description || null, priority || 'medium', recurrence_type,
-        recurrence_type === 'specific_days' ? days_of_week : [],
+        (recurrence_type === 'specific_days' || recurrence_type === 'monthly_days') ? days_of_week : [],
         recurrence_type === 'monthly' ? day_of_month : null,
         start_time || null, start_date || new Date().toISOString().slice(0, 10), end_date || null,
         req.user.id,

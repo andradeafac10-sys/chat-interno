@@ -8,6 +8,7 @@ const RECURRENCE_LABELS = {
   weekdays: 'Dias úteis (seg a sex)',
   specific_days: 'Dias específicos da semana',
   monthly: 'Todo mês (mesmo dia)',
+  monthly_days: 'Todo mês (vários dias)',
   second_saturday: '2º sábado do mês',
 };
 const DIAS_SEMANA = [
@@ -26,6 +27,7 @@ export default function RecurrenceFormModal({ recurrence, onClose, onSaved }) {
   const [priority, setPriority] = useState(recurrence?.priority || 'medium');
   const [recurrenceType, setRecurrenceType] = useState(recurrence?.recurrence_type || 'daily');
   const [daysOfWeek, setDaysOfWeek] = useState(recurrence?.days_of_week || []);
+  const [diasMes, setDiasMes] = useState(recurrence?.recurrence_type === 'monthly_days' ? (recurrence?.days_of_week || []) : []);
   const [dayOfMonth, setDayOfMonth] = useState(recurrence?.day_of_month || 1);
   const [startTime, setStartTime] = useState(recurrence?.start_time?.slice(0, 5) || '');
   const [startDate, setStartDate] = useState(recurrence?.start_date?.slice(0, 10) || hojeLocal());
@@ -42,6 +44,7 @@ export default function RecurrenceFormModal({ recurrence, onClose, onSaved }) {
   const toggleAssignee = (id) => {
     setAssigneeIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
+  const toggleDiaMes = (d) => setDiasMes((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]));
   const toggleDia = (dia) => {
     setDaysOfWeek((prev) => (prev.includes(dia) ? prev.filter((x) => x !== dia) : [...prev, dia]));
   };
@@ -50,6 +53,7 @@ export default function RecurrenceFormModal({ recurrence, onClose, onSaved }) {
     e.preventDefault();
     if (!title.trim()) { setError('Escreva um título pra rotina.'); return; }
     if (recurrenceType === 'specific_days' && daysOfWeek.length === 0) { setError('Escolha pelo menos um dia da semana.'); return; }
+    if (recurrenceType === 'monthly_days' && diasMes.length === 0) { setError('Escolha pelo menos um dia do mês.'); return; }
     if (assigneeIds.length === 0) { setError('Escolha ao menos um responsável.'); return; }
     setSaving(true);
     setError('');
@@ -59,7 +63,7 @@ export default function RecurrenceFormModal({ recurrence, onClose, onSaved }) {
         description: description.trim() || null,
         priority,
         recurrence_type: recurrenceType,
-        days_of_week: recurrenceType === 'specific_days' ? daysOfWeek : [],
+        days_of_week: recurrenceType === 'specific_days' ? daysOfWeek : recurrenceType === 'monthly_days' ? [...diasMes].sort((a, b) => a - b) : [],
         day_of_month: recurrenceType === 'monthly' ? Number(dayOfMonth) : null,
         start_time: startTime || null,
         start_date: startDate,
@@ -142,6 +146,18 @@ export default function RecurrenceFormModal({ recurrence, onClose, onSaved }) {
                 </button>
               ))}
             </div>
+          )}
+
+          {recurrenceType === 'monthly_days' && (
+            <>
+              <label style={styles.label}>Dias do mês (marque quantos quiser)</label>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 5, marginBottom: 10 }}>
+                {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+                  <button key={d} type="button" onClick={() => toggleDiaMes(d)}
+                    style={diasMes.includes(d) ? styles.diaBtnAtivo : styles.diaBtn}>{d}</button>
+                ))}
+              </div>
+            </>
           )}
 
           {recurrenceType === 'monthly' && (
