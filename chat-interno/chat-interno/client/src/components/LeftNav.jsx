@@ -204,6 +204,26 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
 
       {isAdm && (
         <>
+          <NavLink
+            to="/gestao/minha-rotina"
+            title={colapsado ? "Minha Rotina" : undefined}
+            className={colapsado ? "w-full flex items-center justify-center py-2.5 relative transition-colors" : "w-[calc(100%-16px)] mx-2 mb-0.5 rounded-xl flex items-center justify-between gap-2.5 px-3 py-2.5 text-[12.5px] transition-colors"}
+            style={({ isActive }) => ({ color: isActive ? colors.sidebarText : colors.sidebarTextSecondary, background: isActive ? colors.sidebarActive : "transparent", fontWeight: isActive ? 600 : 400 })}
+          >
+            {colapsado ? (
+              <>
+                <CalendarCheck size={17} />
+                {pendingRoutines > 0 && <span className="absolute top-1 right-1/2 translate-x-3 w-2 h-2 rounded-full" style={{ background: "#FFFFFF" }} />}
+              </>
+            ) : (
+              <>
+                <span className="flex items-center gap-2.5"><CalendarCheck size={15} /> Minha Rotina</span>
+                {pendingRoutines > 0 && (
+                  <span className="text-[10px] font-bold rounded-full px-1.5 py-0.5 min-w-[17px] text-center shrink-0" style={{ background: "#FFFFFF", color: "#6D28D9" }}>{pendingRoutines}</span>
+                )}
+              </>
+            )}
+          </NavLink>
           <ItemChat view="chamados" icon={LifeBuoy} label="Chamados" badge={chamadosVencendo} pisca={chamadosNovos > 0} />
 
           {/* A linha separa só a Gestão do resto do menu */}
@@ -224,7 +244,6 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
           {(colapsado || gestaoAberta) && (
           <div className={colapsado ? "flex flex-col items-center" : "flex flex-col ml-[27px] pl-5"} style={colapsado ? {} : { borderLeft: "1px solid #4C1D95" }}>
             <ItemGestao to="/gestao" end icon={LayoutGrid} label="Dashboard Rotinas" />
-            <ItemGestao to="/gestao/minha-rotina" icon={CalendarCheck} label="Minha Rotina" badge={pendingRoutines} />
             <ItemGestao to="/gestao/tarefas" icon={ClipboardList} label="Tarefas" badge={pendingTasks} />
             <ItemGestao to="/gestao/demandas" icon={ListChecks} label="Demandas" />
             <ItemGestao to="/gestao/tarefas-equipe" icon={Users2} label="Dashboard Tarefas" />
