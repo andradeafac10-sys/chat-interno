@@ -17,17 +17,8 @@ const DISMISSED_KEY = "chatinterno_dismissed_announcement";
 // Barra de avisos (reunião hoje, treinamento, alinhamento, rotina, tarefa).
 // Fica no topo de TODAS as telas do painel (Chat e Gestão).
 export function AvisosBarra() {
-  const navigate = useNavigate();
-  return (
-    <AvisosPendentesBanner
-      onVerTreinamentos={() => navigate("/?view=trilha")}
-      onVerFeedbacks={() => navigate("/?view=feedbacks")}
-      onVerRotinas={() => navigate("/gestao/minha-rotina")}
-      onVerTarefas={() => navigate("/gestao/tarefas")}
-      onVerReunioes={() => navigate("/gestao/reuniao")}
-      onVerChamados={() => navigate("/?view=chamados")}
-    />
-  );
+  // Barra roxa removida a pedido: ficam só as contagens no menu.
+  return null;
 }
 
 // Alertas de tela cheia: comunicado (vermelho) e reunião 1h/5min antes (roxo).
