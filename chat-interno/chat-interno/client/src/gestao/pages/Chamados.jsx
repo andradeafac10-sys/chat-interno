@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
-import { LifeBuoy, Plus, Trash2, Search, X, Star } from "lucide-react";
+import { LifeBuoy, Plus, Trash2, Search, X, Star, Check } from "lucide-react";
 import { limparChamadosNovos } from "../../chamadoNovoStore";
 import PageHeader from "../PageHeader";
 import { api } from "../../api";
@@ -12,6 +12,21 @@ const PRIO = {
   media: { label: "Média", bg: "rgba(245,158,11,.18)", cor: "#D97706", ordem: 1 },
   baixa: { label: "Baixa", bg: "rgba(22,163,74,.15)", cor: "#16A34A", ordem: 2 },
 };
+// V verde = feito, X vermelho = não feito. Os dois encerram o chamado; clicar de novo no marcado reabre.
+function Resultado({ c, onSet }) {
+  const btn = (tipo, cor, Icone, titulo) => {
+    const on = c.resultado === tipo;
+    return (
+      <button title={on ? `${titulo} (clique para reabrir)` : titulo} onClick={() => onSet(on ? null : tipo)}
+        className="w-8 h-8 rounded-lg flex items-center justify-center transition-colors"
+        style={{ background: on ? cor : "transparent", border: `2px solid ${cor}`, color: on ? "#fff" : cor, opacity: c.resultado && !on ? 0.3 : 1 }}>
+        <Icone size={16} strokeWidth={3} />
+      </button>
+    );
+  };
+  return <div className="flex items-center gap-2">{btn("nao_feito", "#DC2626", X, "Não feito — encerra o chamado")}{btn("feito", "#16A34A", Check, "Feito — encerra o chamado")}</div>;
+}
+
 const STATUS = { aberto: "Aberto", andamento: "Em andamento", concluido: "Concluído" };
 const inp = { background: "var(--pagina-fundo)", border: "1px solid var(--pagina-borda)", color: "var(--pagina-texto-1)" };
 
@@ -188,9 +203,7 @@ export default function Chamados() {
                     <td className="px-3 py-2.5"><div className={`font-semibold ${feito ? "line-through" : ""}`}>{c.titulo}</div>{c.obrigacao && <div className="text-[12.5px] whitespace-pre-wrap" style={{ color: "var(--pagina-texto-2)" }}>{c.obrigacao}</div>}{c.criado_por && <div className="text-[11.5px]" style={{ color: "var(--pagina-texto-2)" }}>Aberto por {c.criado_por}</div>}</td>
                     <td className="px-3 py-2.5" style={{ color: pz.urgente && !feito ? "#DC2626" : undefined, fontWeight: pz.urgente && !feito ? 700 : undefined }}>{pz.texto}{pz.vencido && !feito ? " (vencido)" : ""}</td>
                     <td className="px-3 py-2.5">
-                      <select value={c.status} onChange={(e) => patch(c.id, { status: e.target.value })} className="rounded-lg px-2 py-1 text-xs" style={inp}>
-                        {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                      </select>
+                      <Resultado c={c} onSet={(r) => patch(c.id, { resultado: r })} />
                     </td>
                     <td className="px-2 py-2.5 text-right whitespace-nowrap">
                       <button className="text-xs mr-2 underline" style={{ color: P }} onClick={() => setModal({ t: "edit", c })}>Editar</button>
@@ -219,9 +232,7 @@ export default function Chamados() {
                   <div className="text-[13px]" style={{ color: pz.urgente && !feito ? "#DC2626" : "var(--pagina-texto-1)", fontWeight: pz.urgente && !feito ? 700 : 500 }}>
                     {pz.texto}{pz.vencido && !feito ? " (vencido)" : ""}
                   </div>
-                  <select value={c.status} onChange={(e) => patch(c.id, { status: e.target.value })} className="rounded-lg px-2 py-1.5 text-xs" style={inp}>
-                    {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                  </select>
+                  <Resultado c={c} onSet={(r) => patch(c.id, { resultado: r })} />
                 </div>
                 <div className="flex items-center justify-end gap-4 mt-2.5">
                   <button className="text-xs underline" style={{ color: P }} onClick={() => setModal({ t: "edit", c })}>Editar</button>

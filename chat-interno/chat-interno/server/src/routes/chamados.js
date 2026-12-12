@@ -15,6 +15,7 @@ async function garantir() {
     concluido_em TIMESTAMPTZ, created_by INTEGER, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
   await pool.query(`CREATE TABLE IF NOT EXISTS chamado_responsaveis (
     chamado_id INTEGER NOT NULL REFERENCES chamados(id) ON DELETE CASCADE, user_id INTEGER NOT NULL, PRIMARY KEY (chamado_id, user_id))`);
+  await pool.query(`ALTER TABLE chamados ADD COLUMN IF NOT EXISTS resultado TEXT`);
   pronta = true;
 }
 
@@ -22,7 +23,7 @@ router.use(requireAuth, requireAdmin, async (req, res, next) => {
   try { await garantir(); next(); } catch (e) { console.error(e); res.status(500).json({ error: "Erro ao carregar chamados." }); }
 });
 
-const SELECT = `SELECT c.id, c.titulo, c.obrigacao, c.prioridade, c.prazo, c.status, c.concluido_em, c.created_at,
+const SELECT = `SELECT c.id, c.titulo, c.obrigacao, c.prioridade, c.prazo, c.status, c.resultado, c.concluido_em, c.created_at,
   (SELECT name FROM users WHERE id = c.created_by) AS criado_por,
   COALESCE((SELECT json_agg(json_build_object('id',u.id,'name',u.name) ORDER BY u.name)
     FROM chamado_responsaveis r JOIN users u ON u.id=r.user_id WHERE r.chamado_id=c.id), '[]'::json) AS responsaveis
@@ -112,6 +113,12 @@ router.patch("/:id", async (req, res) => {
   if (b.obrigacao !== undefined) add("obrigacao", b.obrigacao || "");
   if (b.prioridade !== undefined) { if (!PRIO.includes(b.prioridade)) return res.status(400).json({ error: "Prioridade inválida." }); add("prioridade", b.prioridade); }
   if (b.prazo !== undefined) add("prazo", b.prazo || null);
+  // V verde (feito) ou X vermelho (não feito) encerram o chamado; null reabre.
+  if (b.resultado !== undefined) {
+    if (b.resultado === null) { b.status = "aberto"; add("resultado", null); }
+    else if (["feito", "nao_feito"].includes(b.resultado)) { b.status = "concluido"; add("resultado", b.resultado); }
+    else return res.status(400).json({ error: "Resultado inválido." });
+  }
   if (b.status !== undefined) {
     if (!STATUS.includes(b.status)) return res.status(400).json({ error: "Status inválido." });
     add("status", b.status);
