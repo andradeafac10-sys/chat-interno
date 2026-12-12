@@ -16,6 +16,7 @@ import AdminPanel from "./AdminPanel";
 import UsersPage from "./Users";
 import Chamados from "../gestao/pages/Chamados";
 import Admissao from "../gestao/pages/Admissao";
+import Lembretes from "../gestao/pages/Lembretes";
 import EstrategiaSemana from "./EstrategiaSemana";
 import AnnouncementsPage from "./Announcements";
 import MonitoringPage from "./Monitoring";
@@ -56,6 +57,7 @@ export default function Chat() {
   const [showMonitoring, setShowMonitoring] = useState(false);
   const [showChamados, setShowChamados] = useState(false);
   const [showAdmissao, setShowAdmissao] = useState(false);
+  const [showLembretes, setShowLembretes] = useState(false);
   const [showEstrategia, setShowEstrategia] = useState(false);
   const [showHiddenGroups, setShowHiddenGroups] = useState(false);
   const [hiddenGroupsCount, setHiddenGroupsCount] = useState(0);
@@ -111,6 +113,7 @@ export default function Chat() {
     setShowMonitoring(view === "monitoring");
     setShowChamados(view === "chamados");
     setShowAdmissao(view === "admissao");
+    setShowLembretes(view === "lembretes");
     setShowEstrategia(view === "estrategia");
     setShowAnnouncements(view === "notificacoes");
   }, [location.search]);
@@ -509,15 +512,15 @@ export default function Chat() {
   const activeConv = conversations.find((c) => c.id === activeConvId) || (pendingConversation?.id === activeConvId ? pendingConversation : null);
 
   return (
-    <div className={`app-shell w-screen h-screen flex overflow-hidden p-2 gap-2 ${activeConv && !showUsers && !showTrilha && !showAnnouncements && !showMonitoring && !showChamados && !showAdmissao && !showEstrategia && !showAdminPanel && !showFeedbacks ? "app-shell-sem-nav" : ""}`} style={{ background: colors.canvas }}>
+    <div className={`app-shell w-screen h-screen flex overflow-hidden p-2 gap-2 ${activeConv && !showUsers && !showTrilha && !showAnnouncements && !showMonitoring && !showChamados && !showAdmissao && !showLembretes && !showEstrategia && !showAdminPanel && !showFeedbacks ? "app-shell-sem-nav" : ""}`} style={{ background: colors.canvas }}>
       <LeftNav
-        escondeNavMobile={!!activeConv && !showUsers && !showTrilha && !showAnnouncements && !showMonitoring && !showChamados && !showAdmissao && !showEstrategia && !showAdminPanel && !showFeedbacks}
+        escondeNavMobile={!!activeConv && !showUsers && !showTrilha && !showAnnouncements && !showMonitoring && !showChamados && !showAdmissao && !showLembretes && !showEstrategia && !showAdminPanel && !showFeedbacks}
         unreadTotal={Object.values(unreadCounts).reduce((soma, n) => soma + n, 0)}
         onOpenAccount={() => setShowAccount(true)}
       />
       <div className="flex-1 flex flex-col overflow-hidden gap-2">
       {/* A busca é só do Chat — nas outras telas ela não faz sentido e some. */}
-      {!showUsers && !showTrilha && !showAnnouncements && !showMonitoring && !showChamados && !showAdmissao && !showEstrategia && !showAdminPanel && !showFeedbacks && (
+      {!showUsers && !showTrilha && !showAnnouncements && !showMonitoring && !showChamados && !showAdmissao && !showLembretes && !showEstrategia && !showAdminPanel && !showFeedbacks && (
       <Topbar
         onOpenAccount={() => setShowAccount(true)}
         onOpenAnnouncement={() => setShowAnnouncements(true)}
@@ -539,7 +542,7 @@ export default function Chat() {
       )}
       <AvisosBarra />
       <div className="flex-1 flex overflow-hidden gap-2 min-h-0">
-      {!showUsers && !showTrilha && !showAnnouncements && !showMonitoring && !showChamados && !showAdmissao && !showEstrategia && !showAdminPanel && !showFeedbacks && (
+      {!showUsers && !showTrilha && !showAnnouncements && !showMonitoring && !showChamados && !showAdmissao && !showLembretes && !showEstrategia && !showAdminPanel && !showFeedbacks && (
       <Sidebar
         conversations={conversations}
         activeConvId={activeConvId}
@@ -570,6 +573,8 @@ export default function Chat() {
         <div className="flex-1 flex overflow-hidden rounded-2xl"><AnnouncementsPage onBack={() => setShowAnnouncements(false)} /></div>
       ) : showEstrategia ? (
         <div className="flex-1 flex overflow-hidden rounded-2xl" style={{ background: "var(--pagina-fundo)" }}><EstrategiaSemana /></div>
+      ) : showLembretes ? (
+        <div className="flex-1 flex overflow-hidden rounded-2xl" style={{ background: "var(--pagina-fundo)" }}><Lembretes /></div>
       ) : showAdmissao ? (
         <div className="flex-1 flex overflow-hidden rounded-2xl" style={{ background: "var(--pagina-fundo)" }}><Admissao /></div>
       ) : showChamados ? (

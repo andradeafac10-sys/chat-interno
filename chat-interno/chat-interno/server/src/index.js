@@ -88,6 +88,7 @@ app.use("/api/maintenance", maintenanceRoutes);
 app.use("/api/branding", require("./routes/branding"));
 app.use("/api/demandas", require("./routes/demandas"));
 app.use("/api/chamados", require("./routes/chamados"));
+app.use("/api/lembretes", require("./routes/lembretes"));
 app.use("/api/admissao", require("./routes/admissao"));
 app.use("/api/estrategia", require("./routes/estrategia"));
 app.use("/api/perfil", require("./routes/perfil"));

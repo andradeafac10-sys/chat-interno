@@ -1,0 +1,86 @@
+import { useEffect, useState, useCallback } from "react";
+import { Plus, Trash2, Pencil, X } from "lucide-react";
+import { api } from "../../api";
+
+const P = "#7C3AED";
+const inp = { background: "var(--pagina-fundo)", border: "1px solid var(--pagina-borda)", color: "var(--pagina-texto-1)" };
+const SEM = ["D", "S", "T", "Q", "Q", "S", "S"];
+const TIPOS = { diario: "Todos os dias", uteis: "Dias úteis (seg a sex)", semana: "Dias da semana", mes: "Dias do mês", uma_vez: "Uma vez só" };
+const NOMES_SEM = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+
+function descrever(l) {
+  if (l.tipo === "semana") return (l.dias || []).slice().sort().map((d) => NOMES_SEM[d]).join(", ");
+  if (l.tipo === "mes") return `Dias ${(l.dias || []).slice().sort((a, b) => a - b).join(", ")} do mês`;
+  if (l.tipo === "uma_vez") return `Dia ${new Date(l.data + "T12:00:00").toLocaleDateString("pt-BR")}`;
+  return TIPOS[l.tipo];
+}
+
+export default function Lembretes() {
+  const [lista, setLista] = useState([]);
+  const [edit, setEdit] = useState(null); // null | {} (novo) | lembrete
+  const carregar = useCallback(() => api.get("/lembretes").then(({ data }) => setLista(data.lembretes)).catch(() => {}), []);
+  useEffect(() => { carregar(); }, [carregar]);
+  const alternar = async (l) => { await api.patch(`/lembretes/${l.id}`, { ativo: !l.ativo }); carregar(); };
+  const apagar = async (l) => { if (window.confirm(`Apagar "${l.titulo}"?`)) { await api.delete(`/lembretes/${l.id}`); carregar(); } };
+
+  return (
+    <div className="flex-1 overflow-y-auto p-6" style={{ background: "var(--pagina-fundo)" }}>
+      <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
+        <div>
+          <div style={{ fontSize: 22, fontWeight: 700, color: "var(--pagina-texto-1)" }}>Lembretes</div>
+          <div style={{ fontSize: 13, color: "var(--pagina-texto-2)" }}>Seu despertador: toca na hora marcada, com a tela aberta · só você vê os seus</div>
+        </div>
+        <button onClick={() => setEdit({})} className="rounded-lg px-4 py-2 text-sm font-semibold text-white flex items-center gap-2" style={{ background: P }}><Plus size={15} /> Novo lembrete</button>
+      </div>
+      {lista.length === 0 && <div className="text-sm" style={{ color: "var(--pagina-texto-2)" }}>Nenhum lembrete ainda.</div>}
+      {lista.map((l) => (
+        <div key={l.id} className="rounded-xl p-3.5 mb-2.5 flex items-center gap-3" style={{ background: "var(--pagina-cartao)", border: "1px solid var(--pagina-borda)", opacity: l.ativo ? 1 : 0.55 }}>
+          <div className="text-[20px] font-extrabold w-16" style={{ color: l.ativo ? P : "var(--pagina-texto-2)" }}>{l.hora}</div>
+          <div className="flex-1 min-w-0">
+            <div className="text-[14px] font-semibold" style={{ color: "var(--pagina-texto-1)" }}>{l.titulo}</div>
+            <div className="text-[11.5px]" style={{ color: "var(--pagina-texto-2)" }}>{descrever(l)}</div>
+          </div>
+          <button onClick={() => setEdit(l)} title="Editar"><Pencil size={15} /></button>
+          <button onClick={() => apagar(l)} title="Apagar"><Trash2 size={15} /></button>
+          <button onClick={() => alternar(l)} title={l.ativo ? "Desligar" : "Ligar"} className="w-10 h-6 rounded-full relative shrink-0" style={{ background: l.ativo ? P : "var(--pagina-borda)" }}>
+            <span className="absolute top-[3px] w-[18px] h-[18px] rounded-full bg-white" style={{ left: l.ativo ? 19 : 3 }} />
+          </button>
+        </div>
+      ))}
+      {edit && <Form l={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); carregar(); }} />}
+    </div>
+  );
+}
+
+function Form({ l, onClose, onSaved }) {
+  const [f, setF] = useState({ titulo: l.titulo || "", hora: l.hora || "09:00", tipo: l.tipo || "uteis", dias: l.dias || [], data: l.data || "" });
+  const [erro, setErro] = useState("");
+  const toggle = (d) => setF((p) => ({ ...p, dias: p.dias.includes(d) ? p.dias.filter((x) => x !== d) : [...p.dias, d] }));
+  const salvar = async () => {
+    try { if (l.id) await api.patch(`/lembretes/${l.id}`, f); else await api.post("/lembretes", f); onSaved(); }
+    catch (e) { setErro(e.response?.data?.error || "Erro ao salvar."); }
+  };
+  const bt = (ativo) => ({ padding: "6px 0", borderRadius: 8, fontSize: 12, border: "1px solid var(--pagina-borda)", background: ativo ? P : "var(--pagina-cartao)", color: ativo ? "#fff" : "var(--pagina-texto-1)" });
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3" style={{ background: "rgba(0,0,0,.5)" }} onClick={onClose}>
+      <div className="rounded-2xl w-full max-w-sm p-5" style={{ background: "var(--pagina-cartao)" }} onClick={(e) => e.stopPropagation()}>
+        <div className="flex justify-between mb-3"><b style={{ color: "var(--pagina-texto-1)" }}>{l.id ? "Editar lembrete" : "Novo lembrete"}</b><button onClick={onClose}><X size={18} /></button></div>
+        <input autoFocus placeholder="Ex.: Baixar a base do BI" value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} className="w-full rounded-lg px-3 py-2 text-sm mb-2" style={inp} />
+        <div className="flex gap-2 mb-2">
+          <input type="time" value={f.hora} onChange={(e) => setF({ ...f, hora: e.target.value })} className="rounded-lg px-3 py-2 text-sm" style={inp} />
+          <select value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value })} className="flex-1 rounded-lg px-3 py-2 text-sm" style={inp}>
+            {Object.entries(TIPOS).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+          </select>
+        </div>
+        {f.tipo === "semana" && <div className="grid grid-cols-7 gap-1 mb-2">{SEM.map((n, d) => <button key={d} onClick={() => toggle(d)} style={bt(f.dias.includes(d))}>{n}</button>)}</div>}
+        {f.tipo === "mes" && <div className="grid grid-cols-7 gap-1 mb-2">{Array.from({ length: 31 }, (_, i) => i + 1).map((d) => <button key={d} onClick={() => toggle(d)} style={bt(f.dias.includes(d))}>{d}</button>)}</div>}
+        {f.tipo === "uma_vez" && <input type="date" value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} className="w-full rounded-lg px-3 py-2 text-sm mb-2" style={inp} />}
+        {erro && <div className="text-xs mb-2" style={{ color: "#DC2626" }}>{erro}</div>}
+        <div className="flex gap-2 justify-end mt-2">
+          <button onClick={onClose} className="rounded-lg px-4 py-2 text-sm" style={inp}>Cancelar</button>
+          <button onClick={salvar} className="rounded-lg px-4 py-2 text-sm font-semibold text-white" style={{ background: P }}>Salvar</button>
+        </div>
+      </div>
+    </div>
+  );
+}

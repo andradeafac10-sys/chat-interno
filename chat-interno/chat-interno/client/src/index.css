@@ -363,3 +363,7 @@ body.tema-escuro [class*="divide-slate-100"] > * + * { border-color: var(--pagin
 .chamado-alert { animation: chamado-alert .6s ease-in-out infinite; }
 @keyframes chamado-pisca { 0%,100% { box-shadow: 0 0 0 0 rgba(255,255,255,0); opacity: 1; } 50% { box-shadow: 0 0 0 4px rgba(255,255,255,.45); opacity: .55; } }
 .chamado-pisca { animation: chamado-pisca .9s ease-in-out infinite; }
+
+/* Lembrete (despertador): fundo pisca em âmbar */
+@keyframes lembrete-alert { 0%,100% { background-color: rgba(0,0,0,.75); } 50% { background-color: rgba(217,119,6,.8); } }
+.lembrete-alert { animation: lembrete-alert .5s ease-in-out infinite; }

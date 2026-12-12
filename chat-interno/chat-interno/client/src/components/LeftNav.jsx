@@ -5,7 +5,7 @@ import {
   MessageCircle, Bell, MessageSquareText, GraduationCap, UserCog, Eye,
   ListChecks, LifeBuoy, LayoutDashboard, LayoutGrid, CalendarCheck, ClipboardList, Repeat, Trophy, Users2,
   Video, CalendarRange, Settings, LogOut, ShieldCheck, Sun, Moon, ChevronLeft, ChevronRight, ChevronDown,
-  AlertTriangle, ClipboardCheck,
+  AlertTriangle, ClipboardCheck, AlarmClock,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { api, fileUrl } from "../api";
@@ -206,6 +206,7 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
       <ItemChat view="feedbacks" icon={MessageSquareText} label="Alinhamento" badge={pendingFeedback} />
       <ItemChat view="trilha" icon={GraduationCap} label="Treinamentos" badge={pendingTrilha} />
       {podeAdmissao && <ItemChat view="admissao" icon={ClipboardCheck} label="Admissão" />}
+      <ItemChat view="lembretes" icon={AlarmClock} label="Lembretes" />
 
       {isAdm && (
         <>

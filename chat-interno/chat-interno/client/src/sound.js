@@ -240,3 +240,26 @@ export function startChamadoAlertLoop() {
   } catch {}
   return function stop() { if (timer) clearInterval(timer); try { ctx?.close(); } catch {} };
 }
+
+// Alerta de LEMBRETE (despertador): quatro notas agudas rápidas, em loop.
+function playLembreteBeep(ctx) {
+  [1319, 1568, 1319, 1568].forEach((freq, i) => {
+    const start = i * 0.16, dur = 0.14;
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.type = "triangle"; o.frequency.setValueAtTime(freq, ctx.currentTime + start);
+    g.gain.setValueAtTime(0.0001, ctx.currentTime + start);
+    g.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + start + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + start + dur);
+    o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + start); o.stop(ctx.currentTime + start + dur);
+  });
+}
+export function startLembreteAlertLoop() {
+  let ctx = null; let timer = null;
+  try {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    playLembreteBeep(ctx);
+    timer = setInterval(() => { try { if (ctx.state === "suspended") ctx.resume().catch(() => {}); playLembreteBeep(ctx); } catch {} }, 1500);
+  } catch {}
+  return function stop() { if (timer) clearInterval(timer); try { ctx?.close(); } catch {} };
+}
