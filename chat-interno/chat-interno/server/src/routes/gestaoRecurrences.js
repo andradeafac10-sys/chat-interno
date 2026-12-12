@@ -545,6 +545,21 @@ router.get('/minhas/atrasadas-count', async (req, res) => {
   }
 });
 
+// GET /minhas/pendentes-count — quantas rotinas de hoje ainda faltam (contador do menu)
+router.get('/minhas/pendentes-count', async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT COUNT(*)::int AS total FROM routine_completions
+       WHERE user_id = $1 AND occurrence_date = $2 AND done = false`,
+      [req.user.id, chaveDia(new Date())]
+    );
+    res.json({ count: rows[0].total });
+  } catch (err) {
+    console.error('Erro ao contar rotinas pendentes:', err);
+    res.status(500).json({ error: 'Erro ao contar rotinas pendentes' });
+  }
+});
+
 // -------------------------------------------------------------
 // PATCH /api/gestao/recurrences/completions/:id — marcar feito / não feito
 // (só a própria pessoa marca a própria rotina). Aceita "nota" (relato) opcional
