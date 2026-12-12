@@ -14,6 +14,11 @@ import LembreteAlertOverlay from "./LembreteAlertOverlay";
 
 const DISMISSED_KEY = "chatinterno_dismissed_announcement";
 
+// Alertas de reunião/chamado ficam guardados até o aceite: sobrevivem ao F5.
+const lerPend = (k, maxMs) => { try { const o = JSON.parse(localStorage.getItem(k) || "null"); if (o && Date.now() - o.ts < maxMs) return o.v; } catch {} return null; };
+const gravarPend = (k, v) => { try { if (v) localStorage.setItem(k, JSON.stringify({ v, ts: Date.now() })); else localStorage.removeItem(k); } catch {} };
+const K_REUNIAO = "alerta_reuniao_pendente", K_CHAMADO = "alerta_chamado_pendente";
+
 // Barra de avisos (reunião hoje, treinamento, alinhamento, rotina, tarefa).
 // Fica no topo de TODAS as telas do painel (Chat e Gestão).
 export function AvisosBarra() {
@@ -25,8 +30,8 @@ export function AvisosBarra() {
 // Montado em todas as telas do painel — não depende de estar no Chat.
 export function AlertasTelaCheia() {
   const [announcement, setAnnouncement] = useState(null);
-  const [reuniaoAlerta, setReuniaoAlerta] = useState(null);
-  const [chamadoAlerta, setChamadoAlerta] = useState(null);
+  const [reuniaoAlerta, setReuniaoAlerta] = useState(() => lerPend(K_REUNIAO, 2 * 3600e3));
+  const [chamadoAlerta, setChamadoAlerta] = useState(() => lerPend(K_CHAMADO, 24 * 3600e3));
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -51,8 +56,8 @@ export function AlertasTelaCheia() {
     const onNew = (a) => setAnnouncement(a);
     const onDeleted = ({ id }) => setAnnouncement((prev) => (prev && prev.id === id ? null : prev));
     const onCleared = () => setAnnouncement(null);
-    const onReuniao = (alerta) => setReuniaoAlerta(alerta);
-    const onChamado = (c) => { addChamadoNovo(c.id); setChamadoAlerta(c); };
+    const onReuniao = (alerta) => { gravarPend(K_REUNIAO, alerta); setReuniaoAlerta(alerta); };
+    const onChamado = (c) => { addChamadoNovo(c.id); gravarPend(K_CHAMADO, c); setChamadoAlerta(c); };
     socket.on("chamado:novo-admin", onChamado);
     socket.on("announcement:new", onNew);
     socket.on("announcement:deleted", onDeleted);
@@ -82,13 +87,13 @@ export function AlertasTelaCheia() {
         }}
       />
       {!announcement && (
-        <ChamadoAlertOverlay alerta={chamadoAlerta} onVer={() => { setChamadoAlerta(null); navigate("/?view=chamados"); }} onClose={() => setChamadoAlerta(null)} />
+        <ChamadoAlertOverlay alerta={chamadoAlerta} onClose={() => { gravarPend(K_CHAMADO, null); setChamadoAlerta(null); }} />
       )}
       {!announcement && !chamadoAlerta && (
         <ReuniaoAlertOverlay
           key={reuniaoAlerta ? `${reuniaoAlerta.reuniaoId}-${reuniaoAlerta.faltam}` : "nenhum"}
           alerta={reuniaoAlerta}
-          onClose={() => setReuniaoAlerta(null)}
+          onClose={() => { gravarPend(K_REUNIAO, null); setReuniaoAlerta(null); }}
         />
       )}
     </>

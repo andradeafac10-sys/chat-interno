@@ -263,3 +263,26 @@ export function startLembreteAlertLoop() {
   } catch {}
   return function stop() { if (timer) clearInterval(timer); try { ctx?.close(); } catch {} };
 }
+
+// Alerta de rotinas pendentes (justificativa): tom descendente e grave.
+function playJustificativaBeep(ctx) {
+  [[523, 0], [415, 0.3], [330, 0.6]].forEach(([freq, start]) => {
+    const dur = 0.5;
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.type = "triangle"; o.frequency.setValueAtTime(freq, ctx.currentTime + start);
+    g.gain.setValueAtTime(0.0001, ctx.currentTime + start);
+    g.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + start + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + start + dur);
+    o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + start); o.stop(ctx.currentTime + start + dur);
+  });
+}
+export function startJustificativaAlertLoop() {
+  let ctx = null, timer = null;
+  try {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    playJustificativaBeep(ctx);
+    timer = setInterval(() => { try { if (ctx.state === "suspended") ctx.resume().catch(() => {}); playJustificativaBeep(ctx); } catch {} }, 2400);
+  } catch {}
+  return function stop() { if (timer) clearInterval(timer); try { ctx?.close(); } catch {} };
+}

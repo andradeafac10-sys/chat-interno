@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from "react";
-import { Megaphone, Check, Volume2 } from "lucide-react";
+import React, { useState } from "react";
+import { Megaphone } from "lucide-react";
+import AlertaPadrao from "./AlertaPadrao";
 import { fileUrl, api } from "../api";
 import { startAlertLoop } from "../sound";
 import ImageViewer from "./ImageViewer";
@@ -16,7 +17,7 @@ function formatarTexto(texto) {
   while ((m = regex.exec(texto)) !== null) {
     if (m.index > ultimo) partes.push(texto.slice(ultimo, m.index));
     if (m[1]) {
-      partes.push(<span key={key++} className="font-semibold text-[#7C3AED]">{m[1]}</span>);
+      partes.push(<span key={key++} className="font-semibold text-[#C4B5FD]">{m[1]}</span>);
     } else if (m[2] !== undefined) {
       partes.push(<strong key={key++}>{m[2]}</strong>);
     } else if (m[3] !== undefined) {
@@ -36,7 +37,7 @@ function formatarTexto(texto) {
           target="_blank"
           rel="noreferrer"
           onClick={(e) => e.stopPropagation()}
-          className="underline text-[#7C3AED] break-all"
+          className="underline text-[#C4B5FD] break-all"
         >
           {url}
         </a>
@@ -54,32 +55,6 @@ export default function AnnouncementOverlay({ announcement, onClose }) {
   const [acked, setAcked] = useState(false);
   const [erro, setErro] = useState("");
   const [viewingImage, setViewingImage] = useState(null);
-  const stopAlertRef = useRef(null);
-
-  // Começa o alerta sonoro quando o comunicado aparece e para quando sai
-  useEffect(() => {
-    if (!announcement) return;
-    stopAlertRef.current = startAlertLoop();
-
-    // Se o navegador bloqueou o áudio automático, tenta de novo no primeiro clique/tecla
-    const retryOnInteraction = () => {
-      if (!stopAlertRef.current) return;
-      stopAlertRef.current();
-      stopAlertRef.current = startAlertLoop();
-      window.removeEventListener("pointerdown", retryOnInteraction);
-      window.removeEventListener("keydown", retryOnInteraction);
-    };
-    window.addEventListener("pointerdown", retryOnInteraction, { once: true });
-    window.addEventListener("keydown", retryOnInteraction, { once: true });
-
-    return () => {
-      stopAlertRef.current?.();
-      stopAlertRef.current = null;
-      window.removeEventListener("pointerdown", retryOnInteraction);
-      window.removeEventListener("keydown", retryOnInteraction);
-    };
-  }, [announcement?.id]);
-
   if (!announcement) return null;
 
   const handleAck = async () => {
@@ -87,8 +62,6 @@ export default function AnnouncementOverlay({ announcement, onClose }) {
     setErro("");
     try {
       await api.post(`/announcements/${announcement.id}/ack`);
-      stopAlertRef.current?.();
-      stopAlertRef.current = null;
       setAcked(true);
       setTimeout(onClose, 500);
       setAcking(false);
@@ -102,77 +75,21 @@ export default function AnnouncementOverlay({ announcement, onClose }) {
   };
 
   return (
-    <div className={`fixed inset-0 flex items-center justify-center z-[100] p-3 ${acked ? "" : "announcement-alert"}`}>
-      {/* w-[94vw] + max-w-md garante que cabe em qualquer tela (mesmo notebook
-          pequeno) sem precisar diminuir o zoom do navegador. max-h-[92vh] +
-          flex-col garante que, mesmo com imagem grande e texto longo, o botão
-          de CIENTE fica sempre visível, fixo embaixo — o que sobrar rola por
-          dentro do cartão, nunca o cartão inteiro passa da tela. */}
-      <div className={`bg-white rounded-2xl w-[94vw] max-w-md shadow-2xl flex flex-col max-h-[92vh] overflow-hidden relative ${acked ? "" : "announcement-card-pulse"}`}>
-        {/* Sem botão de fechar (X) de propósito: comunicado geral só sai
-            confirmando "ESTOU CIENTE" — ninguém pode dispensar sem ler/confirmar. */}
-        <div className="overflow-y-auto flex-1 min-h-0">
-          {announcement.image_url && (
-            <button
-              onClick={() => setViewingImage({ url: announcement.image_url, name: "Comunicado" })}
-              className="block w-full"
-              title="Clique para ver em tamanho maior"
-            >
-              <img
-                src={fileUrl(announcement.image_url)}
-                alt="Comunicado"
-                className="w-full max-h-[38vh] object-contain bg-black cursor-zoom-in"
-                onError={(e) => { e.target.style.display = "none"; }}
-              />
-            </button>
-          )}
-
-          <div className="p-6 pb-2">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2 text-red-600">
-                <Megaphone size={20} />
-                <span className="text-xs font-semibold uppercase tracking-wide">Comunicado</span>
-              </div>
-              {!acked && (
-                <div className="flex items-center gap-1 text-[11px] text-slate-400">
-                  <Volume2 size={13} /> alerta ativo
-                </div>
-              )}
-            </div>
-
-            <p className="text-slate-800 text-[15px] whitespace-pre-wrap leading-relaxed select-text">
-              {formatarTexto(announcement.message)}
-            </p>
-            <div className="text-[12px] text-slate-400 mt-4">
-              {announcement.created_by_name} · {new Date(announcement.created_at).toLocaleString("pt-BR")}
-            </div>
-          </div>
-        </div>
-
-        <div className="p-6 pt-4 shrink-0 border-t border-slate-100">
-          <button
-            onClick={handleAck}
-            disabled={acking || acked}
-            className="w-full rounded-lg py-3 text-sm font-semibold text-white flex items-center justify-center gap-2 disabled:opacity-70"
-            style={{ background: acked ? "#1B7A4A" : "#7C3AED" }}
-          >
-            <Check size={16} /> {acked ? "Confirmado!" : acking ? "Enviando..." : "ESTOU CIENTE"}
+    <>
+      <AlertaPadrao tipo="comunicado" icone={Megaphone} rotulo="Comunicado" classe={acked ? "" : "announcement-alert"}
+        som={acked ? null : startAlertLoop} chave={announcement.id} onCiente={handleAck} desabilitado={acking || acked}
+        botao={acked ? "Confirmado!" : acking ? "Enviando..." : "CIENTE"} cor={acked ? "#1B7A4A" : undefined} erro={erro}>
+        {announcement.image_url && (
+          <button onClick={() => setViewingImage({ url: announcement.image_url, name: "Comunicado" })} className="block w-full mb-3" title="Clique para ver em tamanho maior">
+            <img src={fileUrl(announcement.image_url)} alt="Comunicado" className="w-full max-h-[38vh] object-contain bg-black rounded-lg cursor-zoom-in" onError={(e) => { e.target.style.display = "none"; }} />
           </button>
-
-          {!acked && !erro && (
-            <p className="text-[11px] text-slate-400 text-center mt-2">
-              O alerta só para quando você confirmar.
-            </p>
-          )}
-          {erro && (
-            <p className="text-[11px] text-red-500 text-center mt-2 font-medium">
-              {erro}
-            </p>
-          )}
+        )}
+        <p className="text-[15px] whitespace-pre-wrap leading-relaxed select-text">{formatarTexto(announcement.message)}</p>
+        <div className="text-[12px] mt-4 mb-2" style={{ color: "#A99FCB" }}>
+          {announcement.created_by_name} · {new Date(announcement.created_at).toLocaleString("pt-BR")}
         </div>
-      </div>
-
+      </AlertaPadrao>
       <ImageViewer image={viewingImage} onClose={() => setViewingImage(null)} />
-    </div>
+    </>
   );
 }
