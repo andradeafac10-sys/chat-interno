@@ -48,7 +48,7 @@ export default function Lembretes() {
       <div className="rounded-xl p-3 mb-4" style={{ background: "var(--pagina-cartao)", border: "1px solid var(--pagina-borda)" }}>
         <div className="flex gap-2">
           <input value={frase} onChange={(e) => setFrase(e.target.value)} onKeyDown={(e) => e.key === "Enter" && interpretar()}
-            placeholder="Digite o lembrete que deseja, com as pessoas, o dia, o horário e a frequência. Ex.: André e Martins passarem na minha sala hoje às 15:00, todos os dias"
+            placeholder="Digite o lembrete que deseja, com as pessoas, o dia, o horário e a frequência."
             className="flex-1 rounded-lg px-3 py-2 text-[13px]" style={inp} />
           <button onClick={interpretar} disabled={lendo} className="rounded-lg px-4 py-2 text-sm font-semibold text-white flex items-center gap-2" style={{ background: P, opacity: lendo ? 0.6 : 1 }}>
             <Sparkles size={14} /> {lendo ? "Lendo…" : "Montar"}
