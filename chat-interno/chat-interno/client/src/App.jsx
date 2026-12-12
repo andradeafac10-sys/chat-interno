@@ -18,6 +18,7 @@ import Reuniao from "./gestao/pages/Reuniao";
 import Demandas from "./gestao/pages/Demandas";
 import Chamados from "./gestao/pages/Chamados";
 import Justificativas from "./gestao/pages/Justificativas";
+import Descontos from "./gestao/pages/Descontos";
 
 // Mesmo comportamento de sempre: se está logado mostra o Chat, senão a tela de login.
 // Isso NÃO mudou — só passou a viver dentro da rota "/*" em vez de ser tudo o que existia.
@@ -57,6 +58,7 @@ export default function App() {
               <Route path="demandas" element={<Demandas />} />
               <Route path="chamados" element={<Chamados />} />
               <Route path="justificativas" element={<Justificativas />} />
+              <Route path="descontos" element={<Descontos />} />
               <Route path="tarefas-equipe" element={<PainelEquipe />} />
               <Route path="rotinas" element={<Rotinas />} />
               <Route path="feedbacks" element={<GestaoFeedbacks />} />

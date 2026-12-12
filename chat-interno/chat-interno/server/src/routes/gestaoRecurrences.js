@@ -100,6 +100,24 @@ router.get('/relatorio-nao-feitas', soGestor, async (req, res) => {
 });
 
 // Gestão: lista, filtro por mês (AAAA-MM) e avaliação
+// Descontos acumulados por pessoa (só justificativas recusadas), com o detalhe de cada uma
+router.get('/descontos', soGestor, async (req, res) => {
+  try {
+    await garantirJustificativas();
+    const { rows } = await pool.query(
+      `SELECT j.id, j.user_id, u.name AS user_name, to_char(j.data,'YYYY-MM-DD') AS data, j.previstas, j.pendentes, j.rotinas,
+              j.texto, j.avaliado_nome, j.avaliado_em
+         FROM rotina_justificativas j JOIN users u ON u.id=j.user_id WHERE j.status='recusada' ORDER BY j.data DESC`);
+    const por = {};
+    for (const r of rows) {
+      const p = (por[r.user_id] = por[r.user_id] || { user_id: r.user_id, nome: r.user_name, rotinas: 0, itens: [] });
+      p.rotinas += r.pendentes; p.itens.push(r);
+    }
+    const pessoas = Object.values(por).map((p) => ({ ...p, total: p.rotinas * 10 })).sort((a, b) => b.total - a.total);
+    res.json({ valor_por_rotina: 10, total: pessoas.reduce((n, p) => n + p.total, 0), pessoas });
+  } catch (e) { console.error(e); res.status(500).json({ error: 'Erro ao calcular descontos' }); }
+});
+
 router.get('/justificativas', soGestor, async (req, res) => {
   try {
     await garantirJustificativas();

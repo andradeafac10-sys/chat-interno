@@ -5,7 +5,7 @@ import {
   MessageCircle, Bell, MessageSquareText, GraduationCap, UserCog, Eye,
   ListChecks, LifeBuoy, LayoutDashboard, LayoutGrid, CalendarCheck, ClipboardList, Repeat, Trophy, Users2,
   Video, CalendarRange, Settings, LogOut, ShieldCheck, Sun, Moon, ChevronLeft, ChevronRight, ChevronDown,
-  AlertTriangle, ClipboardCheck, AlarmClock,
+  AlertTriangle, ClipboardCheck, AlarmClock, Wallet,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { api, fileUrl } from "../api";
@@ -255,6 +255,7 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
             <ItemGestao to="/gestao/feedbacks" icon={MessageSquareText} label="Alinhamento" />
             <ItemGestao to="/gestao/trilha" icon={GraduationCap} label="Treinamentos" />
             {ehGestor && <ItemGestao to="/gestao/justificativas" icon={AlertTriangle} label="Justificativas" />}
+            {ehGestor && <ItemGestao to="/gestao/descontos" icon={Wallet} label="Descontos" />}
             <ItemGestao to="/gestao/reuniao" icon={Video} label="Reuniões" badge={reunioesHoje} />
             <ItemGestaoView view="users" icon={UserCog} label="Usuários" />
             <ItemGestaoView view="monitoring" icon={Eye} label="Monitoria" />
