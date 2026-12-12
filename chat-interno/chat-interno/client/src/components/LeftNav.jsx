@@ -205,8 +205,8 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
       <ItemChat view="notificacoes" icon={Bell} label="Comunicados" />
       <ItemChat view="feedbacks" icon={MessageSquareText} label="Alinhamento" badge={pendingFeedback} />
       <ItemChat view="trilha" icon={GraduationCap} label="Treinamentos" badge={pendingTrilha} />
-      {podeAdmissao && <ItemChat view="admissao" icon={ClipboardCheck} label="Admissão" />}
-      <ItemChat view="lembretes" icon={AlarmClock} label="Lembretes" />
+      {!isAdm && podeAdmissao && <ItemChat view="admissao" icon={ClipboardCheck} label="Admissão" />}
+      {!isAdm && <ItemChat view="lembretes" icon={AlarmClock} label="Lembretes" />}
 
       {isAdm && (
         <>
@@ -257,6 +257,8 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
             {ehGestor && <ItemGestao to="/gestao/justificativas" icon={AlertTriangle} label="Justificativas" />}
             {ehGestor && <ItemGestao to="/gestao/descontos" icon={Wallet} label="Descontos" />}
             <ItemGestao to="/gestao/reuniao" icon={Video} label="Reuniões" badge={reunioesHoje} />
+            <ItemGestaoView view="lembretes" icon={AlarmClock} label="Lembretes" />
+            <ItemGestaoView view="admissao" icon={ClipboardCheck} label="Admissão" />
             <ItemGestaoView view="users" icon={UserCog} label="Usuários" />
             <ItemGestaoView view="monitoring" icon={Eye} label="Monitoria" />
           </div>

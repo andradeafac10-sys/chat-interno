@@ -42,6 +42,7 @@ export default function LembreteAlertOverlay() {
         </div>
         <div className="px-6 pt-5 pb-5 text-center">
           <div className="text-[18px] font-bold text-slate-800 break-words">{atual.titulo}</div>
+          {atual.de && <div className="text-[12px] text-slate-400 mt-1">Lembrete de {atual.de}</div>}
           <button onClick={() => agir("ciente")} className="w-full mt-4 rounded-lg py-3 text-sm font-bold text-white flex items-center justify-center gap-2" style={{ background: "#7C3AED" }}><Check size={16} /> CIENTE</button>
           <div className="flex gap-2 mt-2">
             {[5, 10, 15].map((m) => (

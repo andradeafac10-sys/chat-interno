@@ -38,11 +38,11 @@ export default function Lembretes() {
           <div className="text-[20px] font-extrabold w-16" style={{ color: l.ativo ? P : "var(--pagina-texto-2)" }}>{l.hora}</div>
           <div className="flex-1 min-w-0">
             <div className="text-[14px] font-semibold" style={{ color: "var(--pagina-texto-1)" }}>{l.titulo}</div>
-            <div className="text-[11.5px]" style={{ color: "var(--pagina-texto-2)" }}>{descrever(l)}</div>
+            <div className="text-[11.5px]" style={{ color: "var(--pagina-texto-2)" }}>{descrever(l)}{!l.meu ? ` · para ${l.para_nome}` : l.de_nome ? ` · de ${l.de_nome}` : ""}</div>
           </div>
-          <button onClick={() => setEdit(l)} title="Editar"><Pencil size={15} /></button>
-          <button onClick={() => apagar(l)} title="Apagar"><Trash2 size={15} /></button>
-          <button onClick={() => alternar(l)} title={l.ativo ? "Desligar" : "Ligar"} className="w-10 h-6 rounded-full relative shrink-0" style={{ background: l.ativo ? P : "var(--pagina-borda)" }}>
+          {l.pode_editar && <button onClick={() => setEdit(l)} title="Editar"><Pencil size={15} /></button>}
+          {l.pode_editar && <button onClick={() => apagar(l)} title="Apagar"><Trash2 size={15} /></button>}
+          <button onClick={() => l.pode_editar && alternar(l)} title={l.ativo ? "Desligar" : "Ligar"} style={{ cursor: l.pode_editar ? "pointer" : "default" }} className="w-10 h-6 rounded-full relative shrink-0" style={{ background: l.ativo ? P : "var(--pagina-borda)" }}>
             <span className="absolute top-[3px] w-[18px] h-[18px] rounded-full bg-white" style={{ left: l.ativo ? 19 : 3 }} />
           </button>
         </div>
@@ -55,9 +55,14 @@ export default function Lembretes() {
 function Form({ l, onClose, onSaved }) {
   const [f, setF] = useState({ titulo: l.titulo || "", hora: l.hora || "09:00", tipo: l.tipo || "uteis", dias: l.dias || [], data: l.data || "" });
   const [erro, setErro] = useState("");
+  const [pessoas, setPessoas] = useState([]);
+  const [para, setPara] = useState([]);
+  const [busca, setBusca] = useState("");
+  useEffect(() => { if (!l.id) api.get("/lembretes/pessoas").then(({ data }) => setPessoas(data)).catch(() => {}); }, [l.id]);
+  const togglePara = (id) => setPara((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const toggle = (d) => setF((p) => ({ ...p, dias: p.dias.includes(d) ? p.dias.filter((x) => x !== d) : [...p.dias, d] }));
   const salvar = async () => {
-    try { if (l.id) await api.patch(`/lembretes/${l.id}`, f); else await api.post("/lembretes", f); onSaved(); }
+    try { if (l.id) await api.patch(`/lembretes/${l.id}`, f); else await api.post("/lembretes", { ...f, para }); onSaved(); }
     catch (e) { setErro(e.response?.data?.error || "Erro ao salvar."); }
   };
   const bt = (ativo) => ({ padding: "6px 0", borderRadius: 8, fontSize: 12, border: "1px solid var(--pagina-borda)", background: ativo ? P : "var(--pagina-cartao)", color: ativo ? "#fff" : "var(--pagina-texto-1)" });
@@ -75,6 +80,17 @@ function Form({ l, onClose, onSaved }) {
         {f.tipo === "semana" && <div className="grid grid-cols-7 gap-1 mb-2">{SEM.map((n, d) => <button key={d} onClick={() => toggle(d)} style={bt(f.dias.includes(d))}>{n}</button>)}</div>}
         {f.tipo === "mes" && <div className="grid grid-cols-7 gap-1 mb-2">{Array.from({ length: 31 }, (_, i) => i + 1).map((d) => <button key={d} onClick={() => toggle(d)} style={bt(f.dias.includes(d))}>{d}</button>)}</div>}
         {f.tipo === "uma_vez" && <input type="date" value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} className="w-full rounded-lg px-3 py-2 text-sm mb-2" style={inp} />}
+        {!l.id && pessoas.length > 0 && (
+          <div className="mb-2">
+            <div className="text-[11.5px] mb-1" style={{ color: "var(--pagina-texto-2)" }}>Para quem? {para.length === 0 ? "(só para mim)" : `(${para.length} pessoa${para.length > 1 ? "s" : ""})`}</div>
+            <input placeholder="Buscar pessoa…" value={busca} onChange={(e) => setBusca(e.target.value)} className="w-full rounded-lg px-3 py-1.5 text-[12.5px] mb-1" style={inp} />
+            <div className="max-h-32 overflow-y-auto rounded-lg p-1.5" style={inp}>
+              {pessoas.filter((p) => p.name.toLowerCase().includes(busca.toLowerCase())).map((p) => (
+                <label key={p.id} className="flex items-center gap-2 py-0.5 text-[12.5px] cursor-pointer"><input type="checkbox" checked={para.includes(p.id)} onChange={() => togglePara(p.id)} /> {p.name}</label>
+              ))}
+            </div>
+          </div>
+        )}
         {erro && <div className="text-xs mb-2" style={{ color: "#DC2626" }}>{erro}</div>}
         <div className="flex gap-2 justify-end mt-2">
           <button onClick={onClose} className="rounded-lg px-4 py-2 text-sm" style={inp}>Cancelar</button>
