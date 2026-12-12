@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { ehNovo } from "../novidades";
 import { useChamadosNovos } from "../chamadoNovoStore";
 import { NavLink, Link, useNavigate, useLocation } from "react-router-dom";
 import {
@@ -99,7 +100,10 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
   const itemChatAtivo = (view) => viewAtual === view;
   const irPara = (view) => navigate(view === "chat" ? "/" : `/?view=${view}`);
 
-  const ItemChat = ({ view, icon: Icon, label, badge, pisca }) => (
+  const SeloNovo = ({ ponto }) => (ponto
+    ? <span className="absolute top-1 right-1/2 translate-x-3 w-2 h-2 rounded-full" style={{ background: "#EF4444" }} />
+    : <span className="text-[9px] font-extrabold rounded px-1.5 py-[1px] ml-1.5 text-white" style={{ background: "#EF4444", letterSpacing: .5 }}>NOVO</span>);
+  const ItemChat = ({ view, icon: Icon, label, badge, pisca, novo }) => (
     <button
       onClick={() => irPara(view)}
       title={colapsado ? label : undefined}
@@ -113,13 +117,14 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
       {colapsado ? (
         <>
           <Icon size={17} />
+          {novo && <SeloNovo ponto />}
           {badge > 0 && (
             <span className="absolute top-1 right-1/2 translate-x-3 w-2 h-2 rounded-full" style={{ background: "#FFFFFF" }} />
           )}
         </>
       ) : (
         <>
-          <span className="flex items-center gap-2.5"><Icon size={15} /> {label}</span>
+          <span className="flex items-center gap-2.5"><Icon size={15} /> {label}{novo && <SeloNovo />}</span>
           {badge > 0 && (
             <span className="text-[10px] font-bold rounded-full px-1.5 py-0.5 min-w-[17px] text-center shrink-0" style={{ background: "#FFFFFF", color: "#6D28D9" }}>
               {badge}
@@ -132,7 +137,7 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
 
   // Item de dentro da Gestão (Visão Geral, Minha Rotina...). Recolhido, vira
   // ícone sozinho com o nome em tooltip, na mesma coluna dos outros ícones.
-  const ItemGestao = ({ to, end, icon: Icon, label, badge }) => (
+  const ItemGestao = ({ to, end, icon: Icon, label, badge, novo }) => (
     <NavLink
       to={to}
       end={end}
@@ -143,13 +148,14 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
       {colapsado ? (
         <>
           <Icon size={15} />
+          {novo && <SeloNovo ponto />}
           {badge > 0 && (
             <span className="absolute top-0.5 right-1/2 translate-x-3 w-2 h-2 rounded-full" style={{ background: "#FFFFFF" }} />
           )}
         </>
       ) : (
         <>
-          <span className="flex items-center gap-2.5"><Icon size={15} /> {label}</span>
+          <span className="flex items-center gap-2.5"><Icon size={15} /> {label}{novo && <SeloNovo />}</span>
           {badge > 0 && (
             <span className="font-bold rounded-full px-1.5 min-w-[15px] text-center" style={{ background: "#FFFFFF", color: "#6D28D9", fontSize: 10 }}>
               {badge}
@@ -161,14 +167,14 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
   );
 
   // Usuários/Monitoria dentro da Gestão: mesmo visual dos outros itens da Gestão
-  const ItemGestaoView = ({ view, icon: Icon, label }) => (
+  const ItemGestaoView = ({ view, icon: Icon, label, novo }) => (
     <button
       onClick={() => irPara(view)}
       title={colapsado ? label : undefined}
       className={colapsado ? "flex items-center justify-center py-2 relative" : "flex items-center justify-between py-2 text-[12.5px] text-left"}
       style={gestaoLinkStyle({ isActive: itemChatAtivo(view) })}
     >
-      {colapsado ? <Icon size={15} /> : <span className="flex items-center gap-2.5"><Icon size={15} /> {label}</span>}
+      {colapsado ? <><Icon size={15} />{novo && <SeloNovo ponto />}</> : <span className="flex items-center gap-2.5"><Icon size={15} /> {label}{novo && <SeloNovo />}</span>}
     </button>
   );
 
@@ -205,8 +211,8 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
       <ItemChat view="notificacoes" icon={Bell} label="Comunicados" />
       <ItemChat view="feedbacks" icon={MessageSquareText} label="Alinhamento" badge={pendingFeedback} />
       <ItemChat view="trilha" icon={GraduationCap} label="Treinamentos" badge={pendingTrilha} />
-      {!isAdm && podeAdmissao && <ItemChat view="admissao" icon={ClipboardCheck} label="Admissão" />}
-      {!isAdm && <ItemChat view="lembretes" icon={AlarmClock} label="Lembretes" />}
+      {!isAdm && podeAdmissao && <ItemChat view="admissao" icon={ClipboardCheck} label="Admissão" novo={ehNovo("admissao")} />}
+      {!isAdm && <ItemChat view="lembretes" icon={AlarmClock} label="Lembretes" novo={ehNovo("lembretes")} />}
 
       {isAdm && (
         <>
@@ -254,11 +260,11 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
             <ItemGestao to="/gestao/rotinas" icon={Repeat} label="Rotinas" />
             <ItemGestao to="/gestao/feedbacks" icon={MessageSquareText} label="Alinhamento" />
             <ItemGestao to="/gestao/trilha" icon={GraduationCap} label="Treinamentos" />
-            {ehGestor && <ItemGestao to="/gestao/justificativas" icon={AlertTriangle} label="Justificativas" />}
-            {ehGestor && <ItemGestao to="/gestao/descontos" icon={Wallet} label="Descontos" />}
+            {ehGestor && <ItemGestao to="/gestao/justificativas" icon={AlertTriangle} label="Justificativas" novo={ehNovo("justificativas")} />}
+            {ehGestor && <ItemGestao to="/gestao/descontos" icon={Wallet} label="Descontos" novo={ehNovo("descontos")} />}
             <ItemGestao to="/gestao/reuniao" icon={Video} label="Reuniões" badge={reunioesHoje} />
-            <ItemGestaoView view="lembretes" icon={AlarmClock} label="Lembretes" />
-            <ItemGestaoView view="admissao" icon={ClipboardCheck} label="Admissão" />
+            <ItemGestaoView view="lembretes" icon={AlarmClock} label="Lembretes" novo={ehNovo("lembretes")} />
+            <ItemGestaoView view="admissao" icon={ClipboardCheck} label="Admissão" novo={ehNovo("admissao")} />
             <ItemGestaoView view="users" icon={UserCog} label="Usuários" />
             <ItemGestaoView view="monitoring" icon={Eye} label="Monitoria" />
           </div>
