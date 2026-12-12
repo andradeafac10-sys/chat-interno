@@ -31,6 +31,17 @@ function UsoSistema() {
       <div className="text-[12px] font-semibold mb-2">Uso do sistema</div>
       {erro && <div className="text-[12px] text-slate-500">{erro}</div>}
       {!d && !erro && <div className="text-[12px] text-slate-500">Carregando…</div>}
+      {d && d.capacidade && (() => {
+        const pct = Math.min(100, (d.capacidade.usado / d.capacidade.total) * 100);
+        const cor = pct >= 90 ? "#DC2626" : pct >= 70 ? "#D97706" : "#16A34A";
+        return (
+          <div className="mb-3">
+            <div className="flex justify-between text-[12px] mb-1"><span>Armazenamento de arquivos</span><b style={{ color: cor }}>{pct.toFixed(0)}%</b></div>
+            <div className="h-3 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,.12)" }}><div className="h-full rounded-full" style={{ width: `${pct}%`, background: cor }} /></div>
+            <div className="text-[11px] text-slate-500 mt-1">{fmtBytes(d.capacidade.usado)} de {fmtBytes(d.capacidade.total)} ({d.capacidade.fonte === "disco" ? "tamanho real do disco" : "capacidade configurada"}){pct >= 90 ? " · quase cheio!" : ""}</div>
+          </div>
+        );
+      })()}
       {d && (
         <div className="grid grid-cols-2 gap-2">
           <Item t="Mensagens enviadas" v={fmtN(d.mensagens.total)} sub={`${fmtN(d.mensagens.hoje)} hoje · ${fmtN(d.mensagens.mes)} no mês`} />

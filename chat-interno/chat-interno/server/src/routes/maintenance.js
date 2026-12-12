@@ -62,7 +62,17 @@ router.get("/uso", requireAuth, requireSuperAdmin, async (req, res) => {
         } catch (e) { /* ignora */ }
       }
     }
-    res.json({ mensagens: msgs, banco_bytes: Number(banco.bytes), usuarios, arquivos: { qtd: arquivosQtd, bytes: arquivosBytes, imagens_bytes: imagensBytes } });
+    // Capacidade: CAPACIDADE_GB (variável do Railway) se existir; senão o tamanho real do disco/volume.
+    let capacidade = null, usadoDisco = null, fonte = null;
+    const capEnv = Number(process.env.CAPACIDADE_GB);
+    if (capEnv > 0) { capacidade = capEnv * 1024 ** 3; usadoDisco = arquivosBytes; fonte = "configurada"; }
+    else {
+      try {
+        const st = fs.statfsSync(dir);
+        capacidade = st.blocks * st.bsize; usadoDisco = (st.blocks - st.bfree) * st.bsize; fonte = "disco";
+      } catch (e) { /* sem informação */ }
+    }
+    res.json({ capacidade: capacidade ? { total: capacidade, usado: usadoDisco, fonte } : null, mensagens: msgs, banco_bytes: Number(banco.bytes), usuarios, arquivos: { qtd: arquivosQtd, bytes: arquivosBytes, imagens_bytes: imagensBytes } });
   } catch (err) {
     console.error("Erro no uso do sistema:", err);
     res.status(500).json({ error: "Não foi possível calcular o uso agora." });
