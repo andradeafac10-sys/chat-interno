@@ -9,6 +9,7 @@ import { addChamadoNovo } from "../chamadoNovoStore";
 import AvisosPendentesBanner from "./AvisosPendentesBanner";
 import PerfilObrigatorio from "./PerfilObrigatorio";
 import AlinhamentoBloqueio from "./AlinhamentoBloqueio";
+import JustificativaRotinas from "./JustificativaRotinas";
 
 const DISMISSED_KEY = "chatinterno_dismissed_announcement";
 
@@ -77,6 +78,7 @@ export function AlertasTelaCheia() {
   return (
     <>
       <AlinhamentoBloqueio />
+      <JustificativaRotinas />
       <PerfilObrigatorio />
       <AnnouncementOverlay
         key={announcement?.id || "nenhum"}

@@ -5,6 +5,7 @@ import {
   MessageCircle, Bell, MessageSquareText, GraduationCap, UserCog, Eye,
   ListChecks, LifeBuoy, LayoutDashboard, LayoutGrid, CalendarCheck, ClipboardList, Repeat, Trophy, Users2,
   Video, CalendarRange, Settings, LogOut, ShieldCheck, Sun, Moon, ChevronLeft, ChevronRight, ChevronDown,
+  AlertTriangle, ClipboardCheck,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { api, fileUrl } from "../api";
@@ -27,6 +28,9 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
   const isAdm = user.role === "admin";
   // Estratégia da semana: só o ADM master (André Andrade) enxerga
   const ehMaster = isAdm;
+  const nomeNorm = String(user.name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const podeAdmissao = isAdm || /vitoria|cassia/.test(nomeNorm);
+  const ehGestor = /^(kamila|andre andrade|cassia)/.test(nomeNorm);
 
   const [gestaoAberta, setGestaoAberta] = useState(() => {
     try { return localStorage.getItem("menu_gestao_aberta") !== "0"; } catch { return true; }
@@ -201,6 +205,7 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
       <ItemChat view="notificacoes" icon={Bell} label="Comunicados" />
       <ItemChat view="feedbacks" icon={MessageSquareText} label="Alinhamento" badge={pendingFeedback} />
       <ItemChat view="trilha" icon={GraduationCap} label="Treinamentos" badge={pendingTrilha} />
+      {podeAdmissao && <ItemChat view="admissao" icon={ClipboardCheck} label="Admissão" />}
 
       {isAdm && (
         <>
@@ -248,6 +253,7 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
             <ItemGestao to="/gestao/rotinas" icon={Repeat} label="Rotinas" />
             <ItemGestao to="/gestao/feedbacks" icon={MessageSquareText} label="Alinhamento" />
             <ItemGestao to="/gestao/trilha" icon={GraduationCap} label="Treinamentos" />
+            {ehGestor && <ItemGestao to="/gestao/justificativas" icon={AlertTriangle} label="Justificativas" />}
             <ItemGestao to="/gestao/reuniao" icon={Video} label="Reuniões" badge={reunioesHoje} />
             <ItemGestaoView view="users" icon={UserCog} label="Usuários" />
             <ItemGestaoView view="monitoring" icon={Eye} label="Monitoria" />

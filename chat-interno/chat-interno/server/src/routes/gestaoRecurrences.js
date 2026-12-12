@@ -10,6 +10,119 @@ const { upload } = require('../middleware/upload');
 
 router.use(requireAuth, requireAdmin);
 
+// -------------------------------------------------------------
+// Justificativa de rotinas não feitas (alerta no 1º acesso do dia)
+// -------------------------------------------------------------
+let justPronta = false;
+async function garantirJustificativas() {
+  if (justPronta) return;
+  await pool.query(`CREATE TABLE IF NOT EXISTS rotina_justificativas (
+    id SERIAL PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    data DATE NOT NULL, previstas INTEGER NOT NULL, pendentes INTEGER NOT NULL, rotinas JSONB NOT NULL DEFAULT '[]',
+    texto TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pendente' CHECK (status IN ('pendente','aceita','recusada')),
+    avaliado_por INTEGER REFERENCES users(id), avaliado_nome TEXT, avaliado_em TIMESTAMPTZ,
+    criado_em TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (user_id, data))`);
+  justPronta = true;
+}
+const diasAtras = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return chaveDia(d); };
+
+// Primeiro dia recente (até 3 dias atrás) com rotina pendente e sem justificativa
+async function pendenteDeJustificar(userId) {
+  await garantirJustificativas();
+  const { rows: dias } = await pool.query(
+    `SELECT DISTINCT to_char(rc.occurrence_date,'YYYY-MM-DD') AS data
+       FROM routine_completions rc JOIN task_recurrences r ON r.id = rc.recurrence_id
+      WHERE rc.user_id=$1 AND rc.done=false AND rc.occurrence_date BETWEEN $2 AND $3
+        AND NOT EXISTS (SELECT 1 FROM rotina_justificativas j WHERE j.user_id=rc.user_id AND j.data=rc.occurrence_date)
+      ORDER BY 1`, [userId, diasAtras(3), diasAtras(1)]);
+  if (!dias.length) return null;
+  const data = dias[0].data;
+  const { rows: lista } = await pool.query(
+    `SELECT r.title, to_char(r.start_time,'HH24:MI') AS hora, rc.done
+       FROM routine_completions rc JOIN task_recurrences r ON r.id = rc.recurrence_id
+      WHERE rc.user_id=$1 AND rc.occurrence_date=$2 ORDER BY r.start_time NULLS LAST, r.title`, [userId, data]);
+  const pend = lista.filter((x) => !x.done);
+  return { data, previstas: lista.length, pendentes: pend.length, rotinas: pend.map((x) => ({ title: x.title, hora: x.hora })) };
+}
+
+router.get('/justificativa/pendente', async (req, res) => {
+  try { res.json({ pendente: await pendenteDeJustificar(req.user.id) }); }
+  catch (e) { console.error(e); res.status(500).json({ error: 'Erro ao verificar pendências' }); }
+});
+
+router.post('/justificativa', async (req, res) => {
+  try {
+    const texto = String(req.body?.texto || '').trim();
+    if (texto.length < 10) return res.status(400).json({ error: 'Escreva a justificativa (mín. 10 caracteres).' });
+    const p = await pendenteDeJustificar(req.user.id);
+    if (!p) return res.json({ ok: true });
+    await pool.query(
+      `INSERT INTO rotina_justificativas(user_id,data,previstas,pendentes,rotinas,texto) VALUES($1,$2,$3,$4,$5,$6)
+       ON CONFLICT (user_id,data) DO NOTHING`, [req.user.id, p.data, p.previstas, p.pendentes, JSON.stringify(p.rotinas), texto]);
+    try { req.app.get('io')?.emit('justificativas:updated'); } catch {}
+    res.json({ ok: true });
+  } catch (e) { console.error(e); res.status(500).json({ error: 'Erro ao salvar justificativa' }); }
+});
+
+// Gestores gerais da empresa: Kamila, André e Cássia
+const ehGestor = (u) => /^(kamila|andre andrade|cassia)/.test(String(u?.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
+const soGestor = (req, res, next) => (ehGestor(req.user) ? next() : res.status(403).json({ error: 'Apenas os gestores (Kamila, André e Cássia).' }));
+
+// Relatório das rotinas não realizadas de um dia (base do e-mail diário)
+async function relatorioNaoFeitas(data) {
+  await garantirJustificativas();
+  const hoje = chaveDia(new Date());
+  const horaAgora = new Date().toTimeString().slice(0, 5);
+  const { rows } = await pool.query(
+    `SELECT u.id AS user_id, u.name, r.title, to_char(r.start_time,'HH24:MI') AS hora, rc.done
+       FROM routine_completions rc JOIN task_recurrences r ON r.id=rc.recurrence_id JOIN users u ON u.id=rc.user_id
+      WHERE rc.occurrence_date=$1 ORDER BY u.name, r.start_time NULLS LAST, r.title`, [data]);
+  const just = (await pool.query('SELECT user_id, status, texto FROM rotina_justificativas WHERE data=$1', [data])).rows;
+  const por = {};
+  for (const x of rows) {
+    const p = (por[x.user_id] = por[x.user_id] || { user_id: x.user_id, nome: x.name, previstas: 0, feitas: 0, pendentes: [] });
+    p.previstas++;
+    if (x.done) p.feitas++;
+    else if (data < hoje || !x.hora || x.hora <= horaAgora) p.pendentes.push({ title: x.title, hora: x.hora });
+  }
+  const pessoas = Object.values(por).filter((p) => p.pendentes.length).map((p) => {
+    const j = just.find((z) => z.user_id === p.user_id);
+    return { ...p, justificativa: j ? { status: j.status, texto: j.texto } : null };
+  }).sort((a, b) => b.pendentes.length - a.pendentes.length);
+  const previstas = rows.length, feitas = rows.filter((x) => x.done).length;
+  return { data, previstas, feitas, pendentes: pessoas.reduce((n, p) => n + p.pendentes.length, 0), pessoas };
+}
+router.get('/relatorio-nao-feitas', soGestor, async (req, res) => {
+  try {
+    const data = /^\d{4}-\d{2}-\d{2}$/.test(req.query.data || '') ? req.query.data : chaveDia(new Date());
+    res.json(await relatorioNaoFeitas(data));
+  } catch (e) { console.error(e); res.status(500).json({ error: 'Erro ao gerar relatório' }); }
+});
+
+// Gestão: lista, filtro por mês (AAAA-MM) e avaliação
+router.get('/justificativas', soGestor, async (req, res) => {
+  try {
+    await garantirJustificativas();
+    const mes = /^\d{4}-\d{2}$/.test(req.query.mes || '') ? req.query.mes : chaveDia(new Date()).slice(0, 7);
+    const { rows } = await pool.query(
+      `SELECT j.id, j.user_id, u.name AS user_name, to_char(j.data,'YYYY-MM-DD') AS data, j.previstas, j.pendentes, j.rotinas,
+              j.texto, j.status, j.avaliado_nome, j.avaliado_em, j.criado_em
+         FROM rotina_justificativas j JOIN users u ON u.id=j.user_id
+        WHERE to_char(j.data,'YYYY-MM')=$1 ORDER BY (j.status='pendente') DESC, j.data DESC, u.name`, [mes]);
+    res.json({ mes, valor_por_rotina: 10, justificativas: rows });
+  } catch (e) { console.error(e); res.status(500).json({ error: 'Erro ao listar justificativas' }); }
+});
+
+router.patch('/justificativas/:id', soGestor, async (req, res) => {
+  try {
+    const status = req.body?.status;
+    if (!['aceita', 'recusada', 'pendente'].includes(status)) return res.status(400).json({ error: 'Status inválido' });
+    await pool.query(`UPDATE rotina_justificativas SET status=$2, avaliado_por=$3, avaliado_nome=$4, avaliado_em=now() WHERE id=$1`,
+      [req.params.id, status, req.user.id, req.user.name]);
+    res.json({ ok: true });
+  } catch (e) { console.error(e); res.status(500).json({ error: 'Erro ao avaliar' }); }
+});
+
 const DIAS_A_FRENTE = 14; // até quantos dias no futuro gera ocorrências de uma vez
 
 // -------------------------------------------------------------
