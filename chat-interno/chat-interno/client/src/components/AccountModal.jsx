@@ -4,6 +4,47 @@ import { api, fileUrl } from "../api";
 import { useAuth } from "../context/AuthContext";
 import { useLogo, recarregarLogo } from "../branding";
 
+const fmtBytes = (b) => {
+  if (b == null) return "—";
+  if (b < 1024 * 1024) return `${(b / 1024).toFixed(0)} KB`;
+  if (b < 1024 * 1024 * 1024) return `${(b / 1024 / 1024).toFixed(1)} MB`;
+  return `${(b / 1024 / 1024 / 1024).toFixed(2)} GB`;
+};
+const fmtN = (n) => (n ?? 0).toLocaleString("pt-BR");
+
+// Uso do sistema: só o administrador principal vê.
+function UsoSistema() {
+  const [d, setD] = React.useState(null);
+  const [erro, setErro] = React.useState("");
+  React.useEffect(() => {
+    api.get("/maintenance/uso").then(({ data }) => setD(data)).catch(() => setErro("Não foi possível carregar o uso."));
+  }, []);
+  const Item = ({ t, v, sub }) => (
+    <div className="rounded-lg px-3 py-2" style={{ background: "rgba(124,58,237,.12)" }}>
+      <div className="text-[11px] text-slate-500">{t}</div>
+      <div className="text-[16px] font-bold">{v}</div>
+      {sub && <div className="text-[10.5px] text-slate-500">{sub}</div>}
+    </div>
+  );
+  return (
+    <div className="mt-6 pt-5 border-t border-slate-200">
+      <div className="text-[12px] font-semibold mb-2">Uso do sistema</div>
+      {erro && <div className="text-[12px] text-slate-500">{erro}</div>}
+      {!d && !erro && <div className="text-[12px] text-slate-500">Carregando…</div>}
+      {d && (
+        <div className="grid grid-cols-2 gap-2">
+          <Item t="Mensagens enviadas" v={fmtN(d.mensagens.total)} sub={`${fmtN(d.mensagens.hoje)} hoje · ${fmtN(d.mensagens.mes)} no mês`} />
+          <Item t="Imagens" v={fmtN(d.mensagens.imagens)} sub={fmtBytes(d.arquivos.imagens_bytes)} />
+          <Item t="Arquivos e áudios" v={fmtN(d.mensagens.arquivos + d.mensagens.audios)} sub={`${fmtN(d.mensagens.arquivos)} arquivos · ${fmtN(d.mensagens.audios)} áudios`} />
+          <Item t="Arquivos no disco" v={fmtBytes(d.arquivos.bytes)} sub={`${fmtN(d.arquivos.qtd)} arquivos`} />
+          <Item t="Banco de dados" v={fmtBytes(d.banco_bytes)} />
+          <Item t="Total em uso" v={fmtBytes(d.banco_bytes + d.arquivos.bytes)} sub="banco + arquivos" />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function AccountModal({ onClose }) {
   const { user, updateUser } = useAuth();
   const [currentPassword, setCurrentPassword] = useState("");
@@ -212,6 +253,8 @@ export default function AccountModal({ onClose }) {
             {logoMsg && <div className="text-[12px] mt-2 text-slate-500">{logoMsg}</div>}
           </div>
         )}
+
+        {isSuperAdmin && <UsoSistema />}
 
         {isSuperAdmin && (
           <div className="mt-6 pt-5 border-t border-slate-200">

@@ -36,6 +36,39 @@ async function limparArquivosOrfaos() {
   }
 }
 
+// GET /api/maintenance/uso -> números de uso do sistema (só o administrador principal)
+router.get("/uso", requireAuth, requireSuperAdmin, async (req, res) => {
+  try {
+    const q = async (sql) => (await pool.query(sql)).rows[0];
+    const msgs = await q(`SELECT COUNT(*)::int total,
+      COUNT(*) FILTER (WHERE type='text')::int texto, COUNT(*) FILTER (WHERE type='image')::int imagens,
+      COUNT(*) FILTER (WHERE type='file')::int arquivos, COUNT(*) FILTER (WHERE type='audio')::int audios,
+      COUNT(*) FILTER (WHERE created_at >= date_trunc('day', now()))::int hoje,
+      COUNT(*) FILTER (WHERE created_at >= date_trunc('month', now()))::int mes
+      FROM messages`);
+    const banco = await q(`SELECT pg_database_size(current_database())::bigint AS bytes`);
+    const usuarios = await q(`SELECT COUNT(*)::int total, COUNT(*) FILTER (WHERE active)::int ativos FROM users`).catch(() => null);
+    // Tamanho dos arquivos enviados (imagens, áudios, documentos) guardados no disco
+    const dir = path.join(__dirname, "..", "..", "uploads");
+    let arquivosQtd = 0, arquivosBytes = 0, imagensBytes = 0;
+    if (fs.existsSync(dir)) {
+      for (const nome of fs.readdirSync(dir)) {
+        if (nome.startsWith(".")) continue;
+        try {
+          const st = fs.statSync(path.join(dir, nome));
+          if (!st.isFile()) continue;
+          arquivosQtd++; arquivosBytes += st.size;
+          if (/\.(png|jpe?g|gif|webp|bmp)$/i.test(nome)) imagensBytes += st.size;
+        } catch (e) { /* ignora */ }
+      }
+    }
+    res.json({ mensagens: msgs, banco_bytes: Number(banco.bytes), usuarios, arquivos: { qtd: arquivosQtd, bytes: arquivosBytes, imagens_bytes: imagensBytes } });
+  } catch (err) {
+    console.error("Erro no uso do sistema:", err);
+    res.status(500).json({ error: "Não foi possível calcular o uso agora." });
+  }
+});
+
 // DELETE /api/maintenance/messages -> apaga TODAS as mensagens de TODAS as conversas
 router.delete("/messages", requireAuth, requireSuperAdmin, async (req, res) => {
   try {
