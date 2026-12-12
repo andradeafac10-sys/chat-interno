@@ -260,13 +260,13 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
             <ItemGestao to="/gestao/rotinas" icon={Repeat} label="Rotinas" />
             <ItemGestao to="/gestao/feedbacks" icon={MessageSquareText} label="Alinhamento" />
             <ItemGestao to="/gestao/trilha" icon={GraduationCap} label="Treinamentos" />
-            {ehGestor && <ItemGestao to="/gestao/justificativas" icon={AlertTriangle} label="Justificativas" novo={ehNovo("justificativas")} />}
-            {ehGestor && <ItemGestao to="/gestao/descontos" icon={Wallet} label="Descontos" novo={ehNovo("descontos")} />}
             <ItemGestao to="/gestao/reuniao" icon={Video} label="Reuniões" badge={reunioesHoje} />
-            <ItemGestaoView view="lembretes" icon={AlarmClock} label="Lembretes" novo={ehNovo("lembretes")} />
-            <ItemGestaoView view="admissao" icon={ClipboardCheck} label="Admissão" novo={ehNovo("admissao")} />
             <ItemGestaoView view="users" icon={UserCog} label="Usuários" />
             <ItemGestaoView view="monitoring" icon={Eye} label="Monitoria" />
+            {ehGestor && <ItemGestao to="/gestao/justificativas" icon={AlertTriangle} label="Justificativas" novo={ehNovo("justificativas")} />}
+            <ItemGestaoView view="admissao" icon={ClipboardCheck} label="Admissão" novo={ehNovo("admissao")} />
+            <ItemGestaoView view="lembretes" icon={AlarmClock} label="Lembretes" novo={ehNovo("lembretes")} />
+            {ehGestor && <ItemGestao to="/gestao/descontos" icon={Wallet} label="Descontos" novo={ehNovo("descontos")} />}
           </div>
           )}
         </>
