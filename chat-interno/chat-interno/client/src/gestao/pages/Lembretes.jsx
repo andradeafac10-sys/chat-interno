@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { Plus, Trash2, Pencil, X } from "lucide-react";
+import { Plus, Trash2, Pencil, X, Sparkles } from "lucide-react";
 import { api } from "../../api";
 
 const P = "#7C3AED";
@@ -18,6 +18,19 @@ function descrever(l) {
 export default function Lembretes() {
   const [lista, setLista] = useState([]);
   const [edit, setEdit] = useState(null); // null | {} (novo) | lembrete
+  const [frase, setFrase] = useState("");
+  const [lendo, setLendo] = useState(false);
+  const [erroFrase, setErroFrase] = useState("");
+  const interpretar = async () => {
+    if (frase.trim().length < 3) return;
+    setLendo(true); setErroFrase("");
+    try {
+      const { data } = await api.post("/lembretes/interpretar", { texto: frase });
+      setEdit({ ...data.proposta, _para: data.pessoas.map((p) => p.id), _ambiguos: data.ambiguos, _via: data.via, _confirmar: true });
+      setFrase("");
+    } catch (e) { setErroFrase(e.response?.data?.error || "Não consegui interpretar."); }
+    setLendo(false);
+  };
   const carregar = useCallback(() => api.get("/lembretes").then(({ data }) => setLista(data.lembretes)).catch(() => {}), []);
   useEffect(() => { carregar(); }, [carregar]);
   const alternar = async (l) => { await api.patch(`/lembretes/${l.id}`, { ativo: !l.ativo }); carregar(); };
@@ -31,6 +44,17 @@ export default function Lembretes() {
           <div style={{ fontSize: 13, color: "var(--pagina-texto-2)" }}>Seu despertador: toca na hora marcada, com a tela aberta · só você vê os seus</div>
         </div>
         <button onClick={() => setEdit({})} className="rounded-lg px-4 py-2 text-sm font-semibold text-white flex items-center gap-2" style={{ background: P }}><Plus size={15} /> Novo lembrete</button>
+      </div>
+      <div className="rounded-xl p-3 mb-4" style={{ background: "var(--pagina-cartao)", border: "1px solid var(--pagina-borda)" }}>
+        <div className="flex gap-2">
+          <input value={frase} onChange={(e) => setFrase(e.target.value)} onKeyDown={(e) => e.key === "Enter" && interpretar()}
+            placeholder="Escreva e eu monto o lembrete. Ex.: lembrete ao André e Martins passar na minha sala hoje às 15:00"
+            className="flex-1 rounded-lg px-3 py-2 text-[13px]" style={inp} />
+          <button onClick={interpretar} disabled={lendo} className="rounded-lg px-4 py-2 text-sm font-semibold text-white flex items-center gap-2" style={{ background: P, opacity: lendo ? 0.6 : 1 }}>
+            <Sparkles size={14} /> {lendo ? "Lendo…" : "Montar"}
+          </button>
+        </div>
+        {erroFrase && <div className="text-xs mt-1" style={{ color: "#DC2626" }}>{erroFrase}</div>}
       </div>
       {lista.length === 0 && <div className="text-sm" style={{ color: "var(--pagina-texto-2)" }}>Nenhum lembrete ainda.</div>}
       {lista.map((l) => (
@@ -58,6 +82,7 @@ function Form({ l, onClose, onSaved }) {
   const [pessoas, setPessoas] = useState([]);
   const [para, setPara] = useState([]);
   const [busca, setBusca] = useState("");
+  useEffect(() => { if (l._para) setPara(l._para); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!l.id) api.get("/lembretes/pessoas").then(({ data }) => setPessoas(data)).catch(() => {}); }, [l.id]);
   const togglePara = (id) => setPara((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const toggle = (d) => setF((p) => ({ ...p, dias: p.dias.includes(d) ? p.dias.filter((x) => x !== d) : [...p.dias, d] }));
@@ -80,6 +105,14 @@ function Form({ l, onClose, onSaved }) {
         {f.tipo === "semana" && <div className="grid grid-cols-7 gap-1 mb-2">{SEM.map((n, d) => <button key={d} onClick={() => toggle(d)} style={bt(f.dias.includes(d))}>{n}</button>)}</div>}
         {f.tipo === "mes" && <div className="grid grid-cols-7 gap-1 mb-2">{Array.from({ length: 31 }, (_, i) => i + 1).map((d) => <button key={d} onClick={() => toggle(d)} style={bt(f.dias.includes(d))}>{d}</button>)}</div>}
         {f.tipo === "uma_vez" && <input type="date" value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} className="w-full rounded-lg px-3 py-2 text-sm mb-2" style={inp} />}
+        {l._confirmar && <div className="text-[11px] mb-2" style={{ color: "var(--pagina-texto-2)" }}>Confira antes de salvar ({l._via === "ia" ? "lido pela IA" : "lido pelas regras"}). Ajuste o que precisar.</div>}
+        {(l._ambiguos || []).map((a) => (
+          <div key={a.termo} className="mb-2 text-[12px]" style={{ color: "var(--pagina-texto-1)" }}>
+            Qual “{a.termo}”? {a.opcoes.map((o) => (
+              <button key={o.id} onClick={() => togglePara(o.id)} className="rounded-full px-2.5 py-0.5 mr-1 mt-1 text-[12px]" style={{ border: "1px solid var(--pagina-borda)", background: para.includes(o.id) ? P : "var(--pagina-cartao)", color: para.includes(o.id) ? "#fff" : "var(--pagina-texto-1)" }}>{o.name}</button>
+            ))}
+          </div>
+        ))}
         {!l.id && pessoas.length > 0 && (
           <div className="mb-2">
             <div className="text-[11.5px] mb-1" style={{ color: "var(--pagina-texto-2)" }}>Para quem? {para.length === 0 ? "(só para mim)" : `(${para.length} pessoa${para.length > 1 ? "s" : ""})`}</div>

@@ -96,6 +96,102 @@ router.delete("/:id", async (req, res) => {
 });
 
 // Lembretes que já devem tocar agora (hora chegou, não deu ciente hoje, soneca vencida)
+
+// ---------------------------------------------------------------
+// Criar lembrete escrevendo uma frase ("lembrete ao André e Martins passar na minha sala hoje às 15:00")
+// Com ANTHROPIC_API_KEY usa IA; sem a chave (ou se falhar) usa o leitor por regras.
+// ---------------------------------------------------------------
+const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const DIAS_SEM = { domingo: 0, segunda: 1, terca: 2, quarta: 3, quinta: 4, sexta: 5, sabado: 6 };
+const STOP = new Set(["minha", "sala", "hoje", "amanha", "lembrete", "colocar", "criar", "para", "pra", "pro", "ao", "aos", "as", "dia", "dias", "todo", "toda", "todos", "por", "favor", "que", "com", "uma", "um", "de", "da", "do", "na", "no", "em", "me", "eu"]);
+
+function lerPorRegras(texto, usuarios, hoje) {
+  let t = ` ${texto.trim()} `;
+  const n = norm(t);
+  // hora
+  let hora = null, mh = n.match(/(?:as\s+)?\b(\d{1,2})\s*(?::|h)\s*(\d{2})?\b/) || n.match(/\bas\s+(\d{1,2})\b/);
+  if (mh) { const h = Number(mh[1]), m = Number(mh[2] || 0); if (h < 24 && m < 60) hora = `${p2(h)}:${p2(m)}`; }
+  // repetição / data
+  let tipo = "uma_vez", dias = [], data = hojeStr(hoje);
+  const dm = n.match(/\bdia\s+(\d{1,2})\b/);
+  const semanais = Object.keys(DIAS_SEM).filter((d) => new RegExp(`\\b${d}s?\\b`).test(n));
+  if (/\b(todos os dias|todo dia(?!\s+\d)|diariamente)\b/.test(n)) tipo = "diario";
+  else if (/\b(dias uteis|segunda a sexta|seg a sex)\b/.test(n)) tipo = "uteis";
+  else if (/\btod[oa]s?\b.*\bdia\s+\d{1,2}\b/.test(n) && dm) { tipo = "mes"; dias = [Number(dm[1])]; }
+  else if (semanais.length && /\b(toda|todo|todas|todos|as|aos)\b/.test(n) && !/\bhoje|amanha\b/.test(n)) { tipo = "semana"; dias = semanais.map((d) => DIAS_SEM[d]); }
+  else if (/\bamanha\b/.test(n)) { const d = new Date(hoje); d.setDate(d.getDate() + 1); data = hojeStr(d); }
+  else if (semanais.length) { const alvo = DIAS_SEM[semanais[0]]; const d = new Date(hoje); do { d.setDate(d.getDate() + 1); } while (d.getDay() !== alvo); data = hojeStr(d); }
+  else if (dm) { const d = new Date(hoje); d.setDate(Number(dm[1])); if (d < new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate())) d.setMonth(d.getMonth() + 1); data = hojeStr(d); }
+  // pessoas
+  const mapa = {};
+  for (const u of usuarios) for (const w of new Set(norm(u.name).split(/\s+/).filter((x) => x.length >= 3 && !STOP.has(x)))) (mapa[w] = mapa[w] || []).push(u);
+  const pessoas = [], ambiguos = [], usados = new Set();
+  const falaDeSi = /\b(me lembre|me lembra|me avisa|me avise|lembrar eu)\b/.test(n);
+  for (const w of n.split(/[^a-z0-9]+/).filter(Boolean)) {
+    if (!mapa[w] || usados.has(w) || STOP.has(w)) continue;
+    usados.add(w);
+    const opcoes = mapa[w];
+    const ja = opcoes.find((u) => pessoas.some((p) => p.id === u.id));
+    if (ja) continue;
+    if (opcoes.length === 1) pessoas.push({ id: opcoes[0].id, name: opcoes[0].name });
+    else ambiguos.push({ termo: w, opcoes: opcoes.map((u) => ({ id: u.id, name: u.name })) });
+  }
+  // título: apaga do texto original (mantendo acentos) nomes, hora e expressões de data
+  const orig = texto.trim();
+  const w = [...orig].map((c) => c.normalize("NFD")[0].toLowerCase()).join("");
+  const keep = Array(orig.length).fill(true);
+  const apaga = (re) => { for (const m of w.matchAll(re)) for (let i = m.index; i < m.index + m[0].length; i++) keep[i] = false; };
+  apaga(/\b(colocar|criar|fazer)\s+(um\s+)?lembrete\b|\blembrete\b|\bme\s+lembr(a|e|ar)\b/g);
+  for (const nome of usados) apaga(new RegExp(`\\b(?:(?:ao|aos|para|pra|pro|a)\\s+)?${nome}\\b(?:\\s+e\\b)?`, "g"));
+  apaga(/\b(?:as|a)\s+\d{1,2}\s*(?::|h)\s*\d{0,2}\b/g); apaga(/\b\d{1,2}\s*(?::|h)\s*\d{0,2}\b/g); apaga(/\bas\s+\d{1,2}\b/g);
+  apaga(/\b(hoje|amanha|todos os dias|todo dia|diariamente|dias uteis|segunda a sexta)\b/g);
+  apaga(/\b(?:toda|todo|todas|todos|nas|nos|as|aos)?\s*(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)s?(?:-feira)?\b/g);
+  apaga(/\b(?:todo\s+)?dia\s+\d{1,2}\b/g);
+  let titulo = [...orig].filter((_, i) => keep[i]).join("").replace(/\s+/g, " ").trim();
+  titulo = titulo.replace(/^(que|de|pra|para|e|ao|aos|a)\s+/i, "").replace(/\s+(as|às|a|e|em|no|na)$/i, "");
+  if (titulo) titulo = titulo[0].toUpperCase() + titulo.slice(1);
+  if (!hora) hora = ""; // o cartão pede
+  if (tipo === "uma_vez" && hora && data === hojeStr(hoje) && hora <= `${p2(hoje.getHours())}:${p2(hoje.getMinutes())}` && !/\bhoje\b/.test(n)) { const d = new Date(hoje); d.setDate(d.getDate() + 1); data = hojeStr(d); }
+  return { proposta: { titulo, hora, tipo, dias, data: tipo === "uma_vez" ? data : "" }, pessoas, ambiguos, falaDeSi };
+}
+
+async function lerPorIA(texto, usuarios, hoje) {
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key || typeof fetch !== "function") return null;
+  const sis = `Você transforma frases em lembretes. Hoje é ${hojeStr(hoje)} (${["domingo","segunda","terça","quarta","quinta","sexta","sábado"][hoje.getDay()]}), agora ${p2(hoje.getHours())}:${p2(hoje.getMinutes())}. Responda SOMENTE um JSON: {"titulo":"texto curto do que lembrar, sem nomes nem horário","hora":"HH:MM","tipo":"uma_vez|diario|uteis|semana|mes","dias":[números: dias da semana 0=domingo..6 para semana, dias do mês para mes],"data":"AAAA-MM-DD só para uma_vez","pessoas":["nomes citados exatamente como na lista, vazio se for só para quem escreve"]}. Pessoas disponíveis: ${usuarios.map((u) => u.name).join("; ")}.`;
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: process.env.LEMBRETE_IA_MODELO || "claude-haiku-4-5", max_tokens: 400, system: sis, messages: [{ role: "user", content: texto }] }),
+  });
+  if (!r.ok) return null;
+  const j = await r.json();
+  const bruto = (j.content?.[0]?.text || "").match(/\{[\s\S]*\}/)?.[0];
+  if (!bruto) return null;
+  const o = JSON.parse(bruto);
+  if (!TIPOS.includes(o.tipo) || !/^\d{2}:\d{2}$/.test(o.hora || "")) return null;
+  const pessoas = [], ambiguos = [];
+  for (const nome of o.pessoas || []) {
+    const alvo = norm(nome).split(/\s+/).filter((x) => x.length >= 3);
+    const ach = usuarios.filter((u) => alvo.every((w) => norm(u.name).split(/\s+/).includes(w)));
+    if (ach.length === 1) pessoas.push({ id: ach[0].id, name: ach[0].name });
+    else if (ach.length > 1) ambiguos.push({ termo: nome, opcoes: ach.map((u) => ({ id: u.id, name: u.name })) });
+  }
+  return { proposta: { titulo: String(o.titulo || "").trim(), hora: o.hora, tipo: o.tipo, dias: (o.dias || []).map(Number), data: o.tipo === "uma_vez" ? (o.data || hojeStr(hoje)) : "" }, pessoas, ambiguos };
+}
+
+router.post("/interpretar", async (req, res) => {
+  try {
+    const texto = String(req.body?.texto || "").trim();
+    if (texto.length < 3) return res.status(400).json({ error: "Escreva o lembrete." });
+    const hoje = new Date();
+    const usuarios = req.user.role === "admin" ? (await pool.query("SELECT id, name FROM users WHERE active=true")).rows : [];
+    let out = null, via = "regras";
+    try { out = await lerPorIA(texto, usuarios, hoje); if (out) via = "ia"; } catch (e) { console.error("[lembretes] IA falhou:", e.message); }
+    if (!out) out = lerPorRegras(texto, usuarios, hoje);
+    res.json({ ...out, via, para_outros: req.user.role === "admin" });
+  } catch (e) { console.error(e); res.status(500).json({ error: "Não consegui interpretar." }); }
+});
+
 router.get("/devidos", async (req, res) => {
   const agora = new Date(), hoje = hojeStr(agora), hm = `${p2(agora.getHours())}:${p2(agora.getMinutes())}`;
   const { rows } = await pool.query(
