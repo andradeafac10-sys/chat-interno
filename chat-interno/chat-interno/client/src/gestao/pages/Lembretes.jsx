@@ -62,7 +62,7 @@ export default function Lembretes() {
           <div className="text-[20px] font-extrabold w-16" style={{ color: l.ativo ? P : "var(--pagina-texto-2)" }}>{l.hora}</div>
           <div className="flex-1 min-w-0">
             <div className="text-[14px] font-semibold" style={{ color: "var(--pagina-texto-1)" }}>{l.titulo}</div>
-            <div className="text-[11.5px]" style={{ color: "var(--pagina-texto-2)" }}>{descrever(l)}{!l.meu ? ` · para ${l.para_nome}` : l.de_nome ? ` · de ${l.de_nome}` : ""}</div>
+            <div className="text-[11.5px]" style={{ color: "var(--pagina-texto-2)" }}>{descrever(l)}{l.repetir_min ? ` · repete a cada ${l.repetir_min >= 60 ? (l.repetir_min % 60 ? `${Math.floor(l.repetir_min / 60)}h${l.repetir_min % 60}` : `${l.repetir_min / 60}h`) : `${l.repetir_min} min`} até ${l.ate}` : ""}{!l.meu ? ` · para ${l.para_nome}` : l.de_nome ? ` · de ${l.de_nome}` : ""}</div>
           </div>
           {l.pode_editar && <button onClick={() => setEdit(l)} title="Editar"><Pencil size={15} /></button>}
           {l.pode_editar && <button onClick={() => apagar(l)} title="Apagar"><Trash2 size={15} /></button>}
@@ -77,7 +77,7 @@ export default function Lembretes() {
 }
 
 function Form({ l, onClose, onSaved }) {
-  const [f, setF] = useState({ titulo: l.titulo || "", hora: l.hora || "09:00", tipo: l.tipo || "uteis", dias: l.dias || [], data: l.data || "" });
+  const [f, setF] = useState({ titulo: l.titulo || "", hora: l.hora || "09:00", tipo: l.tipo || "uteis", dias: l.dias || [], data: l.data || "", repetir_min: l.repetir_min || "", ate: l.ate || "17:00" });
   const [erro, setErro] = useState("");
   const [pessoas, setPessoas] = useState([]);
   const [para, setPara] = useState([]);
@@ -101,6 +101,15 @@ function Form({ l, onClose, onSaved }) {
           <select value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value })} className="flex-1 rounded-lg px-3 py-2 text-sm" style={inp}>
             {Object.entries(TIPOS).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
           </select>
+        </div>
+        <div className="flex gap-2 mb-2 items-center">
+          <select value={f.repetir_min} onChange={(e) => setF({ ...f, repetir_min: e.target.value ? Number(e.target.value) : "" })} className="flex-1 rounded-lg px-3 py-2 text-sm" style={inp}>
+            <option value="">Tocar só uma vez no dia</option>
+            <option value="15">Repetir a cada 15 min</option><option value="30">Repetir a cada 30 min</option>
+            <option value="60">Repetir a cada 1 hora</option><option value="90">Repetir a cada 1h30</option>
+            <option value="120">Repetir a cada 2 horas</option><option value="180">Repetir a cada 3 horas</option><option value="240">Repetir a cada 4 horas</option>
+          </select>
+          {f.repetir_min ? <><span className="text-[12px]" style={{ color: "var(--pagina-texto-2)" }}>até</span><input type="time" value={f.ate} onChange={(e) => setF({ ...f, ate: e.target.value })} className="rounded-lg px-3 py-2 text-sm" style={inp} /></> : null}
         </div>
         {f.tipo === "semana" && <div className="grid grid-cols-7 gap-1 mb-2">{SEM.map((n, d) => <button key={d} onClick={() => toggle(d)} style={bt(f.dias.includes(d))}>{n}</button>)}</div>}
         {f.tipo === "mes" && <div className="grid grid-cols-7 gap-1 mb-2">{Array.from({ length: 31 }, (_, i) => i + 1).map((d) => <button key={d} onClick={() => toggle(d)} style={bt(f.dias.includes(d))}>{d}</button>)}</div>}

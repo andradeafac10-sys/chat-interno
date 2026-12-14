@@ -18,8 +18,29 @@ async function garantir() {
     lembrete_id INTEGER NOT NULL REFERENCES lembretes(id) ON DELETE CASCADE, data TEXT NOT NULL,
     ciente BOOLEAN NOT NULL DEFAULT false, soneca_ate TIMESTAMPTZ, PRIMARY KEY (lembrete_id, data))`);
   await pool.query("ALTER TABLE lembretes ADD COLUMN IF NOT EXISTS criado_por INTEGER REFERENCES users(id) ON DELETE SET NULL");
+  await pool.query("ALTER TABLE lembretes ADD COLUMN IF NOT EXISTS repetir_min INTEGER");
+  await pool.query("ALTER TABLE lembretes ADD COLUMN IF NOT EXISTS ate TEXT");
+  await pool.query("ALTER TABLE lembrete_estado ADD COLUMN IF NOT EXISTS slot_ciente TEXT");
   pronta = true;
 }
+
+// Repetir no mesmo dia: horários = hora, hora+N, ... até "ate". Devolve o horário atual (o último que já chegou).
+const toMin = (hm) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+const toHM = (m) => `${p2(Math.floor(m / 60))}:${p2(m % 60)}`;
+function slotAtual(l, hm) {
+  if (l.hora > hm) return null;
+  if (!l.repetir_min) return l.hora;
+  const ini = toMin(l.hora), fim = Math.max(ini, toMin(l.ate || "18:00")), agora = toMin(hm);
+  const k = Math.floor((Math.min(agora, fim) - ini) / l.repetir_min);
+  return toHM(ini + k * l.repetir_min);
+}
+const repetirOk = (b) => {
+  if (!b.repetir_min) return null;
+  const n = Number(b.repetir_min);
+  if (![15, 30, 60, 90, 120, 180, 240].includes(n)) return "Intervalo inválido.";
+  if (!/^\d{2}:\d{2}$/.test(b.ate || "") || b.ate <= b.hora) return "Informe até que horas repetir (depois do horário inicial).";
+  return null;
+};
 router.use(async (req, res, next) => { try { await garantir(); next(); } catch (e) { console.error(e); res.status(500).json({ error: "Erro interno." }); } });
 
 const p2 = (n) => String(n).padStart(2, "0");
@@ -59,7 +80,7 @@ function validar(b) {
   if (!TIPOS.includes(b?.tipo)) return "Repetição inválida.";
   if ((b.tipo === "semana" || b.tipo === "mes") && !(b.dias || []).length) return "Escolha pelo menos um dia.";
   if (b.tipo === "uma_vez" && !/^\d{4}-\d{2}-\d{2}$/.test(b.data || "")) return "Informe a data.";
-  return null;
+  return repetirOk(b);
 }
 
 router.post("/", async (req, res) => {
@@ -72,8 +93,8 @@ router.post("/", async (req, res) => {
     if (ok.length) alvos = ok;
   }
   for (const uid of alvos) {
-    await pool.query("INSERT INTO lembretes(user_id,titulo,hora,tipo,dias,data,criado_por) VALUES($1,$2,$3,$4,$5,$6,$7)",
-      [uid, titulo.trim(), hora, tipo, (tipo === "semana" || tipo === "mes") ? dias.map(Number) : [], tipo === "uma_vez" ? data : null, uid === req.user.id ? null : req.user.id]);
+    await pool.query("INSERT INTO lembretes(user_id,titulo,hora,tipo,dias,data,criado_por,repetir_min,ate) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+      [uid, titulo.trim(), hora, tipo, (tipo === "semana" || tipo === "mes") ? dias.map(Number) : [], tipo === "uma_vez" ? data : null, uid === req.user.id ? null : req.user.id, req.body.repetir_min ? Number(req.body.repetir_min) : null, req.body.repetir_min ? req.body.ate : null]);
   }
   res.json({ ok: true, criados: alvos.length });
 });
@@ -85,8 +106,8 @@ router.patch("/:id", async (req, res) => {
     return res.json({ ok: true });
   }
   const erro = validar(b); if (erro) return res.status(400).json({ error: erro });
-  await pool.query("UPDATE lembretes SET titulo=$3, hora=$4, tipo=$5, dias=$6, data=$7 WHERE id=$1 AND (criado_por=$2 OR (user_id=$2 AND criado_por IS NULL))",
-    [req.params.id, req.user.id, b.titulo.trim(), b.hora, b.tipo, (b.tipo === "semana" || b.tipo === "mes") ? b.dias.map(Number) : [], b.tipo === "uma_vez" ? b.data : null]);
+  await pool.query("UPDATE lembretes SET titulo=$3, hora=$4, tipo=$5, dias=$6, data=$7, repetir_min=$8, ate=$9 WHERE id=$1 AND (criado_por=$2 OR (user_id=$2 AND criado_por IS NULL))",
+    [req.params.id, req.user.id, b.titulo.trim(), b.hora, b.tipo, (b.tipo === "semana" || b.tipo === "mes") ? b.dias.map(Number) : [], b.tipo === "uma_vez" ? b.data : null, b.repetir_min ? Number(b.repetir_min) : null, b.repetir_min ? b.ate : null]);
   res.json({ ok: true });
 });
 
@@ -195,20 +216,27 @@ router.post("/interpretar", async (req, res) => {
 router.get("/devidos", async (req, res) => {
   const agora = new Date(), hoje = hojeStr(agora), hm = `${p2(agora.getHours())}:${p2(agora.getMinutes())}`;
   const { rows } = await pool.query(
-    `SELECT l.*, c.name AS de_nome, e.ciente, e.soneca_ate FROM lembretes l
+    `SELECT l.*, c.name AS de_nome, e.ciente, e.slot_ciente, e.soneca_ate FROM lembretes l
        LEFT JOIN users c ON c.id=l.criado_por
        LEFT JOIN lembrete_estado e ON e.lembrete_id=l.id AND e.data=$2
       WHERE l.user_id=$1 AND l.ativo=true ORDER BY l.hora, l.id`, [req.user.id, hoje]);
-  const devidos = rows.filter((l) => venceHoje(l, agora) && l.hora <= hm && !l.ciente && (!l.soneca_ate || new Date(l.soneca_ate) <= agora))
-    .map((l) => ({ id: l.id, titulo: l.titulo, hora: l.hora, de: l.de_nome || null }));
+  const devidos = rows.map((l) => ({ l, slot: slotAtual(l, hm) }))
+    .filter(({ l, slot }) => {
+      if (!venceHoje(l, agora) || !slot) return false;
+      const ack = l.slot_ciente || (l.ciente ? l.hora : null);
+      return (!ack || slot > ack) && (!l.soneca_ate || new Date(l.soneca_ate) <= agora);
+    })
+    .map(({ l, slot }) => ({ id: l.id, titulo: l.titulo, hora: slot, de: l.de_nome || null }));
   res.json({ devidos });
 });
 
 router.post("/:id/ciente", async (req, res) => {
-  const { rows } = await pool.query("SELECT id FROM lembretes WHERE id=$1 AND user_id=$2", [req.params.id, req.user.id]);
+  const { rows } = await pool.query("SELECT * FROM lembretes WHERE id=$1 AND user_id=$2", [req.params.id, req.user.id]);
   if (!rows.length) return res.status(404).json({ error: "Não encontrado." });
-  await pool.query(`INSERT INTO lembrete_estado(lembrete_id,data,ciente) VALUES($1,$2,true)
-    ON CONFLICT (lembrete_id,data) DO UPDATE SET ciente=true, soneca_ate=NULL`, [req.params.id, hojeStr()]);
+  const ag = new Date();
+  const slot = slotAtual(rows[0], `${p2(ag.getHours())}:${p2(ag.getMinutes())}`) || rows[0].hora;
+  await pool.query(`INSERT INTO lembrete_estado(lembrete_id,data,ciente,slot_ciente) VALUES($1,$2,true,$3)
+    ON CONFLICT (lembrete_id,data) DO UPDATE SET ciente=true, slot_ciente=$3, soneca_ate=NULL`, [req.params.id, hojeStr(), slot]);
   res.json({ ok: true });
 });
 
