@@ -33,8 +33,8 @@ export default function LembreteAlertOverlay() {
           ))}
         </div>
       }>
-      <div className="text-[22px] font-extrabold mb-2 break-words">{atual.titulo}</div>
-      <div className="text-[14px] mb-3" style={{ color: "#CFC7E6" }}>
+      <div className="text-[15.5px] font-extrabold mb-1.5 leading-snug break-words">{atual.titulo}</div>
+      <div className="text-[12px] mb-2" style={{ color: "#CFC7E6" }}>
         {atual.de ? `Lembrete de ${atual.de}` : "Seu lembrete"}{minAtraso > 5 ? ` · atrasado há ${minAtraso} min` : ""}
       </div>
     </AlertaPadrao>

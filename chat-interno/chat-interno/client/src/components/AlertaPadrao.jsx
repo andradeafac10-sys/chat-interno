@@ -11,7 +11,7 @@ export const CORES_ALERTA = {
 };
 
 export default function AlertaPadrao({
-  tipo, icone: Icone, rotulo, classe = "", z = 100, larg = "max-w-md",
+  tipo, icone: Icone, rotulo, classe = "", z = 100, larg = "max-w-[340px]",
   som, chave, children, botao = "CIENTE", onCiente, desabilitado, cor: corBotao, erro, rodape,
 }) {
   const cor = CORES_ALERTA[tipo];
@@ -35,17 +35,17 @@ export default function AlertaPadrao({
   return (
     <div className={`fixed inset-0 flex items-center justify-center p-3 ${classe}`} style={{ zIndex: z }}>
       {/* Sem botão de fechar (X) de propósito: só sai com o aceite. */}
-      <div className={`rounded-2xl w-[94vw] ${larg} flex flex-col max-h-[92vh] overflow-hidden`}
-        style={{ background: "#1A1230", border: `2px solid ${cor}`, boxShadow: `0 0 34px ${cor}66`, color: "#fff" }}>
-        <div className="px-5 py-3.5 font-extrabold tracking-wide text-[14px] uppercase flex items-center gap-2 shrink-0" style={{ background: cor }}>
-          {Icone && <Icone size={18} />} {rotulo}
+      <div className={`rounded-[14px] w-[94vw] ${larg} flex flex-col max-h-[92vh] overflow-hidden`}
+        style={{ background: "#1A1230", border: `2px solid ${cor}`, boxShadow: `0 0 24px ${cor}66`, color: "#fff" }}>
+        <div className="px-3.5 py-2.5 font-extrabold tracking-wide text-[11.5px] uppercase flex items-center gap-2 shrink-0" style={{ background: cor }}>
+          {Icone && <Icone size={15} />} {rotulo}
         </div>
-        <div className="overflow-y-auto flex-1 min-h-0 px-5 pt-5 pb-2">{children}</div>
-        <div className="px-5 pb-5 pt-3 shrink-0">
+        <div className="overflow-y-auto flex-1 min-h-0 px-3.5 pt-3.5 pb-1">{children}</div>
+        <div className="px-3.5 pb-3.5 pt-2 shrink-0">
           <button onClick={onCiente} disabled={desabilitado}
-            className="w-full rounded-xl py-3 text-sm font-extrabold text-white flex items-center justify-center gap-2 disabled:opacity-70"
+            className="w-full rounded-[10px] py-2.5 text-[13px] font-extrabold text-white flex items-center justify-center gap-2 disabled:opacity-70"
             style={{ background: corBotao || cor }}>
-            <Check size={16} /> {botao}
+            <Check size={14} /> {botao}
           </button>
           {erro && <p className="text-[11px] text-center mt-2 font-medium" style={{ color: "#FCA5A5" }}>{erro}</p>}
           {rodape}
