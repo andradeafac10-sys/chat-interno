@@ -64,6 +64,9 @@ function Form({ inicial, pessoas, onSalvar, onClose }) {
   const [f, setF] = useState(inicial || { titulo: "", obrigacao: "", prioridade: "media", prazo: "", responsaveis: [] });
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
+  const [filtro, setFiltro] = useState("");
+  const norm = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const visiveis = pessoas.filter((p) => norm(p.name).includes(norm(filtro.trim())));
   async function salvar() {
     if (!f.titulo.trim()) return setErro("Informe o chamado.");
     if (f.responsaveis.length === 0) return setErro("Escolha ao menos um responsável.");
@@ -76,8 +79,18 @@ function Form({ inicial, pessoas, onSalvar, onClose }) {
       <div className="space-y-3 text-sm">
         <div>
           <label className="text-xs opacity-70">Responsável(eis)</label>
-          <div className="mt-1 rounded-lg max-h-44 overflow-y-auto" style={inp}>
-            {pessoas.map((p) => {
+          <input value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Digite o nome da pessoa…" className="w-full rounded-lg px-3 py-2 mt-1 mb-1.5 text-sm" style={inp} />
+          {f.responsaveis.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mb-1.5">
+              {pessoas.filter((p) => f.responsaveis.includes(p.id)).map((p) => (
+                <button key={p.id} type="button" onClick={() => setF({ ...f, responsaveis: f.responsaveis.filter((x) => x !== p.id) })}
+                  className="text-[11px] font-semibold rounded-full px-2.5 py-1 text-white" style={{ background: P }}>{p.name} ×</button>
+              ))}
+            </div>
+          )}
+          <div className="rounded-lg max-h-44 overflow-y-auto" style={inp}>
+            {visiveis.length === 0 && <div className="px-3 py-2 text-xs opacity-70">Ninguém encontrado.</div>}
+            {visiveis.map((p) => {
               const on = f.responsaveis.includes(p.id);
               return (
                 <label key={p.id} className="flex items-center gap-2.5 px-3 py-2 cursor-pointer text-sm" style={{ borderBottom: "1px solid var(--pagina-borda-suave)" }}>
