@@ -29,6 +29,8 @@ export default function RecurrenceFormModal({ recurrence, onClose, onSaved }) {
   const [daysOfWeek, setDaysOfWeek] = useState(recurrence?.days_of_week || []);
   const [diasMes, setDiasMes] = useState(recurrence?.recurrence_type === 'monthly_days' ? (recurrence?.days_of_week || []) : []);
   const [dayOfMonth, setDayOfMonth] = useState(recurrence?.day_of_month || 1);
+  const [filtro, setFiltro] = useState('');
+  const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const [startTime, setStartTime] = useState(recurrence?.start_time?.slice(0, 5) || '');
   const [startDate, setStartDate] = useState(recurrence?.start_date?.slice(0, 10) || hojeLocal());
   const [endDate, setEndDate] = useState(recurrence?.end_date?.slice(0, 10) || '');
@@ -184,9 +186,27 @@ export default function RecurrenceFormModal({ recurrence, onClose, onSaved }) {
           </div>
 
           <label style={styles.label}>Responsáveis</label>
+          <input
+            type="text"
+            value={filtro}
+            onChange={(e) => setFiltro(e.target.value)}
+            placeholder="Digite o nome da pessoa…"
+            style={{ ...(styles.input || {}), width: '100%', boxSizing: 'border-box', margin: '4px 0 6px' }}
+          />
+          {assigneeIds.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
+              {assignees.filter((u) => assigneeIds.includes(u.id)).map((u) => (
+                <button key={u.id} type="button" onClick={() => toggleAssignee(u.id)}
+                  style={{ background: '#7C3AED', color: '#fff', border: 'none', borderRadius: 999, padding: '4px 10px', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
+                  {u.name} ×
+                </button>
+              ))}
+            </div>
+          )}
           <div style={styles.assigneesBox}>
             {assignees.length === 0 && <p style={styles.hint}>Carregando...</p>}
-            {assignees.map((u) => (
+            {assignees.length > 0 && !assignees.some((u) => norm(u.name).includes(norm(filtro.trim()))) && <p style={styles.hint}>Ninguém encontrado.</p>}
+            {assignees.filter((u) => norm(u.name).includes(norm(filtro.trim()))).map((u) => (
               <label key={u.id} style={styles.assigneeRow}>
                 <input
                   type="checkbox"
