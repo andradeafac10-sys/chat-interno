@@ -24,6 +24,8 @@ function paraInputHora(d) {
 // preenchidos, e salvar usa PATCH em vez de POST.
 export default function ReuniaoFormModal({ dataInicial, reuniaoParaEditar, onClose, onSaved }) {
   const editando = !!reuniaoParaEditar;
+  // Cria nova, ou edita uma reunião avulsa (fora de série): pode escolher a frequência
+  const podeRepetir = !editando || !reuniaoParaEditar.serie_id;
 
   const [titulo, setTitulo] = useState(reuniaoParaEditar?.titulo || '');
   const [tipo, setTipo] = useState(reuniaoParaEditar?.tipo || 'interna');
@@ -71,11 +73,11 @@ export default function ReuniaoFormModal({ dataInicial, reuniaoParaEditar, onClo
   const submit = async (e) => {
     e.preventDefault();
     if (horaFim <= horaInicio) { setError('O horário de fim precisa ser depois do início.'); return; }
-    if (!editando && recorrencia !== 'nenhuma' && !repetirAte) {
+    if (podeRepetir && recorrencia !== 'nenhuma' && !repetirAte) {
       setError('Escolha até quando a reunião vai se repetir.');
       return;
     }
-    if (!editando && recorrencia !== 'nenhuma' && repetirAte < data) {
+    if (podeRepetir && recorrencia !== 'nenhuma' && repetirAte < data) {
       setError('A data final da repetição precisa ser depois da data da reunião.');
       return;
     }
@@ -92,9 +94,12 @@ export default function ReuniaoFormModal({ dataInicial, reuniaoParaEditar, onClo
         participantes,
       };
       if (editando) {
-        // Editar não mexe na recorrência — a série já existe como datas
-        // separadas, então isso aqui só afeta essa data mesmo.
-        await api.patch(`/reunioes/${reuniaoParaEditar.id}`, dados);
+        // Reunião que já é série não muda de frequência; a avulsa pode passar
+        // a se repetir (o servidor cria as demais datas).
+        await api.patch(`/reunioes/${reuniaoParaEditar.id}`, {
+          ...dados,
+          ...(podeRepetir && recorrencia !== 'nenhuma' ? { recorrencia: { tipo: recorrencia, diasSemana, ate: repetirAte } } : {}),
+        });
       } else {
         await api.post('/reunioes', {
           ...dados,
@@ -155,7 +160,7 @@ export default function ReuniaoFormModal({ dataInicial, reuniaoParaEditar, onClo
             </div>
           </div>
 
-          {!editando && (
+          {podeRepetir && (
           <>
           <label className="text-xs font-medium text-slate-500 mb-1.5 block">Repetir</label>
           <select

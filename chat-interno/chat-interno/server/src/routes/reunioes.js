@@ -287,9 +287,9 @@ router.patch("/:id", async (req, res) => {
     if (donoRows[0].criado_por !== req.user.id) {
       return res.status(403).json({ error: "Só quem criou a reunião pode editar." });
     }
-    const serieId = donoRows[0].serie_id;
+    let serieId = donoRows[0].serie_id;
 
-    const { titulo, tipo, inicio, fim, local, descricao, participantes } = req.body || {};
+    const { titulo, tipo, inicio, fim, local, descricao, participantes, recorrencia } = req.body || {};
     if (inicio && fim && new Date(fim) <= new Date(inicio)) {
       return res.status(400).json({ error: "O fim precisa ser depois do início." });
     }
@@ -330,6 +330,36 @@ router.patch("/:id", async (req, res) => {
          WHERE id = $1`,
         [req.params.id, titulo?.trim() || null, tipo || null, inicio || null, fim || null, local?.trim() || null, descricao?.trim() || null]
       );
+    }
+
+    // Reunião avulsa que passou a se repetir (esqueceu de marcar a frequência
+    // na criação): vira série. Esta fica como a 1ª data e as demais são criadas
+    // com os mesmos participantes e lembretes.
+    if (!serieId && recorrencia && recorrencia.tipo && recorrencia.tipo !== "nenhuma" && recorrencia.ate) {
+      const { rows: base } = await client.query(
+        `SELECT titulo, tipo, inicio, fim, local, descricao, criado_por FROM reunioes WHERE id = $1`, [req.params.id]);
+      const b0 = base[0];
+      const datas = calcularDatasRecorrencia(b0.inicio, b0.fim, recorrencia)
+        .filter((d) => d.inicio.getTime() !== new Date(b0.inicio).getTime());
+      if (datas.length > 0) {
+        serieId = `serie-${Date.now()}-${req.user.id}`;
+        await client.query(`UPDATE reunioes SET serie_id = $2 WHERE id = $1`, [req.params.id, serieId]);
+        const { rows: part } = await client.query(`SELECT user_id FROM reuniao_participantes WHERE reuniao_id = $1`, [req.params.id]);
+        const { rows: lem } = await client.query(`SELECT minutos_antes FROM reuniao_lembretes WHERE reuniao_id = $1`, [req.params.id]);
+        for (const d of datas) {
+          const { rows } = await client.query(
+            `INSERT INTO reunioes (titulo, tipo, inicio, fim, local, descricao, criado_por, serie_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+            [b0.titulo, b0.tipo, d.inicio, d.fim, b0.local, b0.descricao, b0.criado_por, serieId]
+          );
+          for (const p of part) {
+            await client.query(`INSERT INTO reuniao_participantes (reuniao_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [rows[0].id, p.user_id]);
+          }
+          for (const l of lem) {
+            await client.query(`INSERT INTO reuniao_lembretes (reuniao_id, minutos_antes) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [rows[0].id, l.minutos_antes]);
+          }
+        }
+      }
     }
 
     // Se veio lista de participantes, sincroniza: adiciona quem entrou e tira
