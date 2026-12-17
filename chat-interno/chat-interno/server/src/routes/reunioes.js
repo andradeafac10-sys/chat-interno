@@ -19,6 +19,11 @@ const MAX_OCORRENCIAS = 200;
  * mesmo horário de início e a mesma duração da primeira.
  * recorrencia: { tipo: 'diaria'|'semanal'|'quinzenal'|'mensal', diasSemana: [0..6], ate: 'YYYY-MM-DD' }
  */
+// Hora local de Brasília (HH:MM:SS) de um instante, independente do fuso do servidor.
+function horaSP(valor) {
+  return new Date(valor).toLocaleTimeString("en-GB", { timeZone: "America/Sao_Paulo", hour12: false });
+}
+
 function calcularDatasRecorrencia(inicio, fim, recorrencia) {
   const inicioBase = new Date(inicio);
   const fimBase = new Date(fim);
@@ -300,13 +305,15 @@ router.patch("/:id", async (req, res) => {
         `UPDATE reunioes SET
            titulo = COALESCE($2, titulo), tipo = COALESCE($3, tipo),
            local = $4, descricao = $5,
-           inicio = CASE WHEN $6::time IS NOT NULL THEN inicio::date + $6::time ELSE inicio END,
-           fim = CASE WHEN $7::time IS NOT NULL THEN fim::date + $7::time ELSE fim END
+           inicio = CASE WHEN $6::time IS NOT NULL
+             THEN ((inicio AT TIME ZONE 'America/Sao_Paulo')::date + $6::time) AT TIME ZONE 'America/Sao_Paulo' ELSE inicio END,
+           fim = CASE WHEN $7::time IS NOT NULL
+             THEN ((fim AT TIME ZONE 'America/Sao_Paulo')::date + $7::time) AT TIME ZONE 'America/Sao_Paulo' ELSE fim END
          WHERE serie_id = $1`,
         [
           serieId, titulo?.trim() || null, tipo || null, local?.trim() || null, descricao?.trim() || null,
-          inicio ? new Date(inicio).toTimeString().slice(0, 8) : null,
-          fim ? new Date(fim).toTimeString().slice(0, 8) : null,
+          inicio ? horaSP(inicio) : null,
+          fim ? horaSP(fim) : null,
         ]
       );
       // A data (e hora) escolhida vale exatamente para ESTA ocorrência —
