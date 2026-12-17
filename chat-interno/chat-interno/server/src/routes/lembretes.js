@@ -58,11 +58,12 @@ function venceHoje(l, d) {
 }
 
 router.get("/", async (req, res) => {
-  // os meus + os que eu criei para outras pessoas
+  // todos os lembretes da empresa (de usuários ativos) ficam visíveis pra todo mundo;
+  // só quem criou (ou o dono, se criou pra si) consegue editar/apagar/desligar.
   const { rows } = await pool.query(
     `SELECT l.*, u.name AS para_nome, c.name AS de_nome FROM lembretes l
        JOIN users u ON u.id=l.user_id LEFT JOIN users c ON c.id=l.criado_por
-      WHERE l.user_id=$1 OR l.criado_por=$1 ORDER BY l.hora, l.id`, [req.user.id]);
+      WHERE u.active = true ORDER BY l.hora, l.id`);
   res.json({ lembretes: rows.map((l) => ({ ...l, meu: l.user_id === req.user.id, pode_editar: l.criado_por === req.user.id || (l.user_id === req.user.id && !l.criado_por) })) });
 });
 

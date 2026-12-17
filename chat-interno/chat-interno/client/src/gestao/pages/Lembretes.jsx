@@ -54,7 +54,7 @@ export default function Lembretes() {
       <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
         <div>
           <div style={{ fontSize: 22, fontWeight: 700, color: "var(--pagina-texto-1)" }}>Lembretes</div>
-          <div style={{ fontSize: 13, color: "var(--pagina-texto-2)" }}>Seu despertador: toca na hora marcada, com a tela aberta · só você vê os seus</div>
+          <div style={{ fontSize: 13, color: "var(--pagina-texto-2)" }}>Despertador: toca na hora marcada, com a tela aberta · todos veem os lembretes de todos, mas cada um só edita os seus</div>
         </div>
         <button onClick={() => setEdit({})} className="rounded-lg px-4 py-2 text-sm font-semibold text-white flex items-center gap-2" style={{ background: P }}><Plus size={15} /> Novo lembrete</button>
       </div>
