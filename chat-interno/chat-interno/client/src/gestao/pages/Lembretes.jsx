@@ -15,6 +15,19 @@ function descrever(l) {
   return TIPOS[l.tipo];
 }
 
+// Junta lembretes iguais (mesmo texto, horário e frequência) numa linha só,
+// listando todas as pessoas — evita lista poluída quando o mesmo lembrete vai pra vários.
+function agrupar(lista) {
+  const mapa = new Map();
+  for (const l of lista) {
+    const k = [l.titulo, l.hora, l.tipo, (l.dias || []).slice().sort().join(","), l.data || "", l.repetir_min || "", l.ate || "", l.ativo, l.meu, l.de_nome || ""].join("|");
+    if (!mapa.has(k)) mapa.set(k, { ...l, _ids: [l.id], _nomes: l.meu ? [] : [l.para_nome] });
+    else { const g = mapa.get(k); g._ids.push(l.id); if (!l.meu) g._nomes.push(l.para_nome); g.pode_editar = g.pode_editar && l.pode_editar; }
+  }
+  return [...mapa.values()];
+}
+function juntarNomes(n) { return n.length <= 1 ? (n[0] || "") : `${n.slice(0, -1).join(", ")} e ${n[n.length - 1]}`; }
+
 export default function Lembretes() {
   const [lista, setLista] = useState([]);
   const [edit, setEdit] = useState(null); // null | {} (novo) | lembrete
@@ -33,8 +46,8 @@ export default function Lembretes() {
   };
   const carregar = useCallback(() => api.get("/lembretes").then(({ data }) => setLista(data.lembretes)).catch(() => {}), []);
   useEffect(() => { carregar(); }, [carregar]);
-  const alternar = async (l) => { await api.patch(`/lembretes/${l.id}`, { ativo: !l.ativo }); carregar(); };
-  const apagar = async (l) => { if (window.confirm(`Apagar "${l.titulo}"?`)) { await api.delete(`/lembretes/${l.id}`); carregar(); } };
+  const alternar = async (l) => { await Promise.all((l._ids || [l.id]).map((id) => api.patch(`/lembretes/${id}`, { ativo: !l.ativo }))); carregar(); };
+  const apagar = async (l) => { const ids = l._ids || [l.id]; if (window.confirm(ids.length > 1 ? `Apagar "${l.titulo}" para ${ids.length} pessoas?` : `Apagar "${l.titulo}"?`)) { await Promise.all(ids.map((id) => api.delete(`/lembretes/${id}`))); carregar(); } };
 
   return (
     <div className="flex-1 overflow-y-auto p-6" style={{ background: "var(--pagina-fundo)" }}>
@@ -57,12 +70,12 @@ export default function Lembretes() {
         {erroFrase && <div className="text-xs mt-1" style={{ color: "#DC2626" }}>{erroFrase}</div>}
       </div>
       {lista.length === 0 && <div className="text-sm" style={{ color: "var(--pagina-texto-2)" }}>Nenhum lembrete ainda.</div>}
-      {lista.map((l) => (
+      {agrupar(lista).map((l) => (
         <div key={l.id} className="rounded-xl p-3.5 mb-2.5 flex items-center gap-3" style={{ background: "var(--pagina-cartao)", border: "1px solid var(--pagina-borda)", opacity: l.ativo ? 1 : 0.55 }}>
           <div className="text-[20px] font-extrabold w-16" style={{ color: l.ativo ? P : "var(--pagina-texto-2)" }}>{l.hora}</div>
           <div className="flex-1 min-w-0">
             <div className="text-[14px] font-semibold" style={{ color: "var(--pagina-texto-1)" }}>{l.titulo}</div>
-            <div className="text-[11.5px]" style={{ color: "var(--pagina-texto-2)" }}>{descrever(l)}{l.repetir_min ? ` · repete a cada ${l.repetir_min >= 60 ? (l.repetir_min % 60 ? `${Math.floor(l.repetir_min / 60)}h${l.repetir_min % 60}` : `${l.repetir_min / 60}h`) : `${l.repetir_min} min`} até ${l.ate}` : ""}{!l.meu ? ` · para ${l.para_nome}` : l.de_nome ? ` · de ${l.de_nome}` : ""}</div>
+            <div className="text-[11.5px]" style={{ color: "var(--pagina-texto-2)" }}>{descrever(l)}{l.repetir_min ? ` · repete a cada ${l.repetir_min >= 60 ? (l.repetir_min % 60 ? `${Math.floor(l.repetir_min / 60)}h${l.repetir_min % 60}` : `${l.repetir_min / 60}h`) : `${l.repetir_min} min`} até ${l.ate}` : ""}{!l.meu ? ` · para ${juntarNomes(l._nomes)}` : l.de_nome ? ` · de ${l.de_nome}` : ""}</div>
           </div>
           {l.pode_editar && <button onClick={() => setEdit(l)} title="Editar"><Pencil size={15} /></button>}
           {l.pode_editar && <button onClick={() => apagar(l)} title="Apagar"><Trash2 size={15} /></button>}
@@ -87,7 +100,7 @@ function Form({ l, onClose, onSaved }) {
   const togglePara = (id) => setPara((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const toggle = (d) => setF((p) => ({ ...p, dias: p.dias.includes(d) ? p.dias.filter((x) => x !== d) : [...p.dias, d] }));
   const salvar = async () => {
-    try { if (l.id) await api.patch(`/lembretes/${l.id}`, f); else await api.post("/lembretes", { ...f, para }); onSaved(); }
+    try { if (l.id) await Promise.all((l._ids || [l.id]).map((id) => api.patch(`/lembretes/${id}`, f))); else await api.post("/lembretes", { ...f, para }); onSaved(); }
     catch (e) { setErro(e.response?.data?.error || "Erro ao salvar."); }
   };
   const bt = (ativo) => ({ padding: "6px 0", borderRadius: 8, fontSize: 12, border: "1px solid var(--pagina-borda)", background: ativo ? P : "var(--pagina-cartao)", color: ativo ? "#fff" : "var(--pagina-texto-1)" });
