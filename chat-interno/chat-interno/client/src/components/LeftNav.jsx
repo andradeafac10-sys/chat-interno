@@ -31,7 +31,7 @@ export default function LeftNav({ unreadTotal = 0, onOpenAccount, escondeNavMobi
   const ehMaster = isAdm;
   const nomeNorm = String(user.name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const podeAdmissao = isAdm || /vitoria|cassia/.test(nomeNorm);
-  const ehGestor = /^(kamila|andre andrade|cassia)/.test(nomeNorm);
+  const ehGestor = /^(kamila|andre andrade|cassia|vitoria)/.test(nomeNorm);
 
   const [gestaoAberta, setGestaoAberta] = useState(() => {
     try { return localStorage.getItem("menu_gestao_aberta") !== "0"; } catch { return true; }

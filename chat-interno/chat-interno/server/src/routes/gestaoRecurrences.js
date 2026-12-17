@@ -59,14 +59,43 @@ router.post('/justificativa', async (req, res) => {
     await pool.query(
       `INSERT INTO rotina_justificativas(user_id,data,previstas,pendentes,rotinas,texto) VALUES($1,$2,$3,$4,$5,$6)
        ON CONFLICT (user_id,data) DO NOTHING`, [req.user.id, p.data, p.previstas, p.pendentes, JSON.stringify(p.rotinas), texto]);
-    try { req.app.get('io')?.emit('justificativas:updated'); } catch {}
+    try {
+      const io = req.app.get('io');
+      io?.emit('justificativas:updated');
+      const chave = responsavelDe(req.user.name);
+      const { rows: us } = await pool.query('SELECT id, name FROM users WHERE active = true');
+      const gestor = us.find((u) => chaveGestor(u) === chave);
+      if (gestor) io?.to(`user-${gestor.id}`).emit('gestao:notify', { titulo: 'Nova justificativa para avaliar', corpo: `${req.user.name} enviou uma justificativa de rotinas.` });
+    } catch {}
     res.json({ ok: true });
   } catch (e) { console.error(e); res.status(500).json({ error: 'Erro ao salvar justificativa' }); }
 });
 
-// Gestores gerais da empresa: Kamila, André e Cássia
-const ehGestor = (u) => /^(kamila|andre andrade|cassia)/.test(String(u?.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
-const soGestor = (req, res, next) => (ehGestor(req.user) ? next() : res.status(403).json({ error: 'Apenas os gestores (Kamila, André e Cássia).' }));
+// Gestores que avaliam justificativas / descontos (Kamila, André, Cássia e Vitória)
+const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const chaveGestor = (u) => {
+  const n = semAcento(u?.name);
+  if (/^kamila/.test(n)) return 'kamila';
+  if (/^andre andrade/.test(n)) return 'andre';
+  if (/^cassia/.test(n)) return 'cassia';
+  if (/^vitoria/.test(n)) return 'vitoria';
+  return null;
+};
+const ehGestor = (u) => !!chaveGestor(u);
+const soGestor = (req, res, next) => (ehGestor(req.user) ? next() : res.status(403).json({ error: 'Apenas os gestores responsáveis.' }));
+// Quem avalia cada pessoa: André → Fernando, Dubiel, Martins · Vitória → Erica ·
+// Cássia → Jessica, Milena, Juliana, Brenda · Kamila → todos os demais (e a Kamila é avaliada pelo André)
+function responsavelDe(nome) {
+  const n = semAcento(nome);
+  if (/^(fernando|dubiel|martins)\b/.test(n)) return 'andre';
+  if (/^erica\b/.test(n)) return 'vitoria';
+  if (/^(jessica|milena|juliana|brenda)\b/.test(n)) return 'cassia';
+  if (/^kamila/.test(n)) return 'andre';
+  return 'kamila';
+}
+// André master (usuário "admin") enxerga tudo; os demais só a própria equipe
+const veTudo = (u) => u?.username === 'admin';
+const podeVer = (u, nomePessoa) => veTudo(u) || responsavelDe(nomePessoa) === chaveGestor(u);
 
 // Relatório das rotinas não realizadas de um dia (base do e-mail diário)
 async function relatorioNaoFeitas(data) {
@@ -95,7 +124,10 @@ async function relatorioNaoFeitas(data) {
 router.get('/relatorio-nao-feitas', soGestor, async (req, res) => {
   try {
     const data = /^\d{4}-\d{2}-\d{2}$/.test(req.query.data || '') ? req.query.data : chaveDia(new Date());
-    res.json(await relatorioNaoFeitas(data));
+    const rel = await relatorioNaoFeitas(data);
+    rel.pessoas = rel.pessoas.filter((p) => podeVer(req.user, p.nome));
+    rel.pendentes = rel.pessoas.reduce((n, p) => n + p.pendentes.length, 0);
+    res.json(rel);
   } catch (e) { console.error(e); res.status(500).json({ error: 'Erro ao gerar relatório' }); }
 });
 
@@ -113,7 +145,7 @@ router.get('/descontos', soGestor, async (req, res) => {
       const p = (por[r.user_id] = por[r.user_id] || { user_id: r.user_id, nome: r.user_name, rotinas: 0, itens: [] });
       p.rotinas += r.pendentes; p.itens.push(r);
     }
-    const pessoas = Object.values(por).map((p) => ({ ...p, total: p.rotinas * 10 })).sort((a, b) => b.total - a.total);
+    const pessoas = Object.values(por).filter((p) => podeVer(req.user, p.nome)).map((p) => ({ ...p, total: p.rotinas * 10 })).sort((a, b) => b.total - a.total);
     res.json({ valor_por_rotina: 10, total: pessoas.reduce((n, p) => n + p.total, 0), pessoas });
   } catch (e) { console.error(e); res.status(500).json({ error: 'Erro ao calcular descontos' }); }
 });
@@ -127,7 +159,7 @@ router.get('/justificativas', soGestor, async (req, res) => {
               j.texto, j.status, j.avaliado_nome, j.avaliado_em, j.criado_em
          FROM rotina_justificativas j JOIN users u ON u.id=j.user_id
         WHERE to_char(j.data,'YYYY-MM')=$1 ORDER BY (j.status='pendente') DESC, j.data DESC, u.name`, [mes]);
-    res.json({ mes, valor_por_rotina: 10, justificativas: rows });
+    res.json({ mes, valor_por_rotina: 10, justificativas: rows.filter((j) => podeVer(req.user, j.user_name)) });
   } catch (e) { console.error(e); res.status(500).json({ error: 'Erro ao listar justificativas' }); }
 });
 
@@ -135,6 +167,9 @@ router.patch('/justificativas/:id', soGestor, async (req, res) => {
   try {
     const status = req.body?.status;
     if (!['aceita', 'recusada', 'pendente'].includes(status)) return res.status(400).json({ error: 'Status inválido' });
+    const { rows: alvo } = await pool.query(`SELECT u.name FROM rotina_justificativas j JOIN users u ON u.id=j.user_id WHERE j.id=$1`, [req.params.id]);
+    if (!alvo[0]) return res.status(404).json({ error: 'Justificativa não encontrada' });
+    if (!podeVer(req.user, alvo[0].name)) return res.status(403).json({ error: 'Essa justificativa é avaliada por outro gestor.' });
     await pool.query(`UPDATE rotina_justificativas SET status=$2, avaliado_por=$3, avaliado_nome=$4, avaliado_em=now() WHERE id=$1`,
       [req.params.id, status, req.user.id, req.user.name]);
     res.json({ ok: true });
