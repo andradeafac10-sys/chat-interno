@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
-import { LifeBuoy, Plus, Trash2, Search, X, Star, Check } from "lucide-react";
+import { LifeBuoy, Plus, Trash2, Search, X, Star, Check, Paperclip, FileText } from "lucide-react";
 import { limparChamadosNovos } from "../../chamadoNovoStore";
 import PageHeader from "../PageHeader";
-import { api } from "../../api";
+import { api, fileUrl } from "../../api";
 import { getSocket } from "../../socket";
 import { useAuth } from "../../context/AuthContext";
 
@@ -60,18 +60,42 @@ function Modal({ titulo, onClose, children }) {
   );
 }
 
+// Anexos de um chamado: imagem vira miniatura (clica pra abrir), outros arquivos viram link
+function Anexos({ lista }) {
+  if (!lista?.length) return null;
+  return (
+    <div className="flex flex-wrap gap-2 mt-1.5">
+      {lista.map((a) => (/^image\//.test(a.tipo || "")
+        ? <a key={a.url} href={fileUrl(a.url)} target="_blank" rel="noreferrer" title={a.nome}><img src={fileUrl(a.url)} alt={a.nome} className="h-16 w-16 object-cover rounded-lg" style={{ border: "1px solid var(--pagina-borda)" }} /></a>
+        : <a key={a.url} href={fileUrl(a.url)} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-[12px] rounded-lg px-2 py-1" style={{ border: "1px solid var(--pagina-borda)", color: P }}><FileText size={13} />{a.nome}</a>))}
+    </div>
+  );
+}
+
 function Form({ inicial, pessoas, onSalvar, onClose }) {
   const [f, setF] = useState(inicial || { titulo: "", obrigacao: "", prioridade: "media", prazo: "", responsaveis: [] });
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [filtro, setFiltro] = useState("");
+  const [existentes, setExistentes] = useState(inicial?.anexos || []);
+  const [novos, setNovos] = useState([]); // File[]
+  const addArquivos = (lst) => setNovos((n) => [...n, ...Array.from(lst || [])].slice(0, 8));
+  const colar = (e) => { const fs = Array.from(e.clipboardData?.files || []); if (fs.length) { e.preventDefault(); addArquivos(fs); } };
   const norm = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const visiveis = pessoas.filter((p) => norm(p.name).includes(norm(filtro.trim())));
   async function salvar() {
     if (!f.titulo.trim()) return setErro("Informe o chamado.");
     if (f.responsaveis.length === 0) return setErro("Escolha ao menos um responsável.");
     setSalvando(true);
-    try { await onSalvar({ ...f, prazo: f.prazo ? new Date(f.prazo).toISOString() : null }); onClose(); }
+    try {
+      const fd = new FormData();
+      fd.append("titulo", f.titulo); fd.append("obrigacao", f.obrigacao || ""); fd.append("prioridade", f.prioridade || "media");
+      fd.append("prazo", f.prazo ? new Date(f.prazo).toISOString() : "");
+      fd.append("responsaveis", JSON.stringify(f.responsaveis));
+      if (inicial) fd.append("manter", JSON.stringify(existentes.map((a) => a.url)));
+      novos.forEach((file) => fd.append("anexos", file));
+      await onSalvar(fd); onClose();
+    }
     catch (e) { setErro(e?.response?.data?.error || "Não foi possível salvar."); setSalvando(false); }
   }
   return (
@@ -88,21 +112,35 @@ function Form({ inicial, pessoas, onSalvar, onClose }) {
               ))}
             </div>
           )}
-          <div className="rounded-lg max-h-44 overflow-y-auto" style={inp}>
-            {visiveis.length === 0 && <div className="px-3 py-2 text-xs opacity-70">Ninguém encontrado.</div>}
-            {visiveis.map((p) => {
-              const on = f.responsaveis.includes(p.id);
-              return (
-                <label key={p.id} className="flex items-center gap-2.5 px-3 py-2 cursor-pointer text-sm" style={{ borderBottom: "1px solid var(--pagina-borda-suave)" }}>
-                  <input type="checkbox" checked={on} className="w-4 h-4" style={{ accentColor: P }}
-                    onChange={() => setF({ ...f, responsaveis: on ? f.responsaveis.filter((x) => x !== p.id) : [...f.responsaveis, p.id] })} />
-                  {p.name}
-                </label>
-              );
-            })}
+          {filtro.trim() !== "" && (
+            <div className="rounded-lg max-h-44 overflow-y-auto" style={inp}>
+              {visiveis.filter((p) => !f.responsaveis.includes(p.id)).length === 0 && <div className="px-3 py-2 text-xs opacity-70">Ninguém encontrado.</div>}
+              {visiveis.filter((p) => !f.responsaveis.includes(p.id)).map((p) => (
+                <button key={p.id} type="button" className="block w-full text-left px-3 py-2 text-sm" style={{ borderBottom: "1px solid var(--pagina-borda-suave)" }}
+                  onClick={() => { setF({ ...f, responsaveis: [...f.responsaveis, p.id] }); setFiltro(""); }}>{p.name}</button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div><label className="text-xs opacity-70">Chamado (escreva tudo aqui)</label><textarea rows={5} className="w-full rounded-lg px-3 py-2 mt-1" style={inp} value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} onPaste={colar} /></div>
+        <div>
+          <label className="text-xs opacity-70">Anexos (imagem ou arquivo · também pode colar com Ctrl+V)</label>
+          <div className="flex flex-wrap gap-2 mt-1.5">
+            {existentes.map((a) => (
+              <span key={a.url} className="flex items-center gap-1 text-[12px] rounded-full px-2.5 py-1" style={{ border: "1px solid var(--pagina-borda)" }}><Paperclip size={12} />{a.nome}
+                <button type="button" onClick={() => setExistentes(existentes.filter((x) => x.url !== a.url))}><X size={12} /></button></span>
+            ))}
+            {novos.map((file, i) => (
+              <span key={i} className="flex items-center gap-1.5 text-[12px] rounded-full px-2.5 py-1" style={{ border: "1px solid var(--pagina-borda)" }}>
+                {file.type.startsWith("image/") ? <img src={URL.createObjectURL(file)} alt="" className="h-5 w-5 rounded object-cover" /> : <Paperclip size={12} />}{file.name}
+                <button type="button" onClick={() => setNovos(novos.filter((_, k) => k !== i))}><X size={12} /></button></span>
+            ))}
+            <label className="flex items-center gap-1 text-[12px] rounded-full px-3 py-1 cursor-pointer text-white" style={{ background: P }}>
+              <Paperclip size={12} /> Anexar
+              <input type="file" multiple className="hidden" onChange={(e) => { addArquivos(e.target.files); e.target.value = ""; }} />
+            </label>
           </div>
         </div>
-        <div><label className="text-xs opacity-70">Chamado (escreva tudo aqui)</label><textarea rows={5} className="w-full rounded-lg px-3 py-2 mt-1" style={inp} value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} /></div>
         <div className="flex flex-wrap gap-4">
           <div><label className="text-xs opacity-70">Prazo</label><input type="datetime-local" className="block rounded-lg px-3 py-2 mt-1" style={inp} value={f.prazo} onChange={(e) => setF({ ...f, prazo: e.target.value })} /></div>
         </div>
@@ -141,8 +179,8 @@ export default function Chamados() {
     return () => { clearInterval(t); try { s?.off("chamados:updated", carregar); } catch {} };
   }, [carregar]);
 
-  const patch = async (id, body) => { const { data } = await api.patch(`/chamados/${id}`, body); setLista((l) => l.map((c) => (c.id === id ? data : c))); window.dispatchEvent(new Event("chamado:atualizado")); };
-  const criar = async (f) => { await api.post("/chamados", f); window.dispatchEvent(new Event("chamado:atualizado")); carregar(); };
+  const patch = async (id, body) => { const { data } = await api.patch(`/chamados/${id}`, body, { timeout: 120000 }); setLista((l) => l.map((c) => (c.id === id ? data : c))); window.dispatchEvent(new Event("chamado:atualizado")); };
+  const criar = async (f) => { await api.post("/chamados", f, { timeout: 120000 }); window.dispatchEvent(new Event("chamado:atualizado")); carregar(); };
   const remover = async (c) => { if (!window.confirm("Excluir este chamado?")) return; await api.delete(`/chamados/${c.id}`); window.dispatchEvent(new Event("chamado:atualizado")); carregar(); };
 
   const vis = useMemo(() => {
@@ -213,7 +251,7 @@ export default function Chamados() {
                     <td className="px-3 py-2.5">
                       <div className="flex flex-wrap gap-1">{c.responsaveis.map((r) => <span key={r.id} className="text-[11.5px] rounded-full px-2 py-0.5" style={{ background: "rgba(124,58,237,.15)", color: "var(--pagina-texto-1)" }}>{r.name}</span>)}</div>
                     </td>
-                    <td className="px-3 py-2.5"><div className={`font-semibold ${feito ? "line-through" : ""}`}>{c.titulo}</div>{c.obrigacao && <div className="text-[12.5px] whitespace-pre-wrap" style={{ color: "var(--pagina-texto-2)" }}>{c.obrigacao}</div>}{c.criado_por && <div className="text-[11.5px]" style={{ color: "var(--pagina-texto-2)" }}>Aberto por {c.criado_por}</div>}</td>
+                    <td className="px-3 py-2.5"><div className={`font-semibold ${feito ? "line-through" : ""}`}>{c.titulo}</div>{c.obrigacao && <div className="text-[12.5px] whitespace-pre-wrap" style={{ color: "var(--pagina-texto-2)" }}>{c.obrigacao}</div>}<Anexos lista={c.anexos} />{c.criado_por && <div className="text-[11.5px]" style={{ color: "var(--pagina-texto-2)" }}>Aberto por {c.criado_por}</div>}</td>
                     <td className="px-3 py-2.5" style={{ color: pz.urgente && !feito ? "#DC2626" : undefined, fontWeight: pz.urgente && !feito ? 700 : undefined }}>{pz.texto}{pz.vencido && !feito ? " (vencido)" : ""}</td>
                     <td className="px-3 py-2.5">
                       <Resultado c={c} onSet={(r) => patch(c.id, { resultado: r })} />
@@ -240,6 +278,7 @@ export default function Chamados() {
                 </div>
                 {c.criado_por && <div className="text-[11.5px] mt-0.5" style={{ color: "var(--pagina-texto-2)" }}>Aberto por {c.criado_por}</div>}
                 {c.obrigacao && <p className="text-[13px] mt-2 whitespace-pre-wrap break-words" style={{ color: "var(--pagina-texto-2)" }}>{c.obrigacao}</p>}
+                <Anexos lista={c.anexos} />
                 <div className="flex flex-wrap gap-1 mt-2.5">{c.responsaveis.map((r) => <span key={r.id} className="text-[11.5px] rounded-full px-2 py-0.5" style={{ background: "rgba(124,58,237,.15)", color: "var(--pagina-texto-1)" }}>{r.name}</span>)}</div>
                 <div className="flex items-center justify-between gap-2 mt-3 pt-3" style={{ borderTop: "1px solid var(--pagina-borda-suave)" }}>
                   <div className="text-[13px]" style={{ color: pz.urgente && !feito ? "#DC2626" : "var(--pagina-texto-1)", fontWeight: pz.urgente && !feito ? 700 : 500 }}>
@@ -258,7 +297,7 @@ export default function Chamados() {
         </div>
       </div>
       {modal?.t === "novo" && <Form pessoas={pessoas} onSalvar={criar} onClose={() => setModal(null)} />}
-      {modal?.t === "edit" && <Form pessoas={pessoas} inicial={{ titulo: modal.c.titulo, obrigacao: modal.c.obrigacao, prioridade: modal.c.prioridade, prazo: paraInput(modal.c.prazo), responsaveis: modal.c.responsaveis.map((r) => r.id) }}
+      {modal?.t === "edit" && <Form pessoas={pessoas} inicial={{ titulo: modal.c.titulo, obrigacao: modal.c.obrigacao, prioridade: modal.c.prioridade, prazo: paraInput(modal.c.prazo), responsaveis: modal.c.responsaveis.map((r) => r.id), anexos: modal.c.anexos || [] }}
         onSalvar={(f) => patch(modal.c.id, f)} onClose={() => setModal(null)} />}
     </div>
   );
