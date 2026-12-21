@@ -77,7 +77,7 @@ export default function AnnouncementOverlay({ announcement, onClose }) {
   return (
     <>
       <AlertaPadrao tipo="comunicado" icone={Megaphone} rotulo="Comunicado" classe={acked ? "" : "announcement-alert"}
-        som={acked ? null : startAlertLoop} chave={announcement.id} onCiente={handleAck} desabilitado={acking || acked}
+        som={acked || viewingImage ? null : startAlertLoop} chave={announcement.id} onCiente={handleAck} desabilitado={acking || acked}
         botao={acked ? "Confirmado!" : acking ? "Enviando..." : "CIENTE"} cor={acked ? "#1B7A4A" : undefined} erro={erro}>
         {announcement.image_url && (
           <button onClick={() => setViewingImage({ url: announcement.image_url, name: "Comunicado" })} className="block w-full mb-3" title="Clique para ver em tamanho maior">
