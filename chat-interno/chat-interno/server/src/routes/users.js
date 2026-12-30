@@ -2,6 +2,7 @@ const express = require("express");
 const bcrypt = require("bcryptjs");
 const { pool } = require("../db");
 const { requireAuth, requireAdmin } = require("../middleware/auth");
+const { sincronizarLideranca } = require("../utils/lideranca");
 
 const router = express.Router();
 
@@ -45,6 +46,7 @@ router.post("/", requireAuth, requireAdmin, async (req, res) => {
        RETURNING id, name, username, role, color, active`,
       [name, username.trim().toLowerCase(), password_hash, role, color || null]
     );
+    if (rows[0].role === "admin") await sincronizarLideranca();
     res.status(201).json({ user: rows[0] });
   } catch (err) {
     if (err.code === "23505") return res.status(409).json({ error: "Já existe um usuário com esse username." });
@@ -79,6 +81,7 @@ router.patch("/:id", requireAuth, requireAdmin, async (req, res) => {
       [name.trim(), color || null, role || null, req.params.id]
     );
     if (!rows[0]) return res.status(404).json({ error: "Usuário não encontrado." });
+    if (rows[0].role === "admin") await sincronizarLideranca();
     res.json({ user: rows[0] });
   } catch (err) {
     if (err.code === "23505") return res.status(409).json({ error: "Já existe um usuário com esse username." });
@@ -98,6 +101,7 @@ router.patch("/:id/active", requireAuth, requireAdmin, async (req, res) => {
     "UPDATE users SET active = $1, last_seen_at = CASE WHEN $1 THEN now() ELSE last_seen_at END, auto_inativado_em = NULL WHERE id = $2",
     [!!active, req.params.id]
   );
+  if (active) await sincronizarLideranca();
   res.json({ ok: true });
 });
 

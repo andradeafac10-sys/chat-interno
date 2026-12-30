@@ -153,6 +153,7 @@ app.use((err, req, res, next) => {
     const { pool } = require("./db");
     await pool.query(fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8"));
     console.log("[schema] tabelas verificadas/atualizadas.");
+    await require("./utils/lideranca").sincronizarLideranca();
   } catch (err) {
     console.error("[schema] erro ao aplicar schema:", err.message);
   }
