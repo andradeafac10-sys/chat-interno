@@ -213,7 +213,7 @@ export default function GroupSettingsModal({ groupId, isAdm, onClose, onUpdated 
                 const todos = visiveis.length > 0 && visiveis.every((id) => memberIds.includes(id));
                 return (
                   <div className="flex items-center justify-between mb-1.5 px-1 text-xs">
-                    <span className="text-slate-400">{memberIds.length} selecionado(s)</span>
+                    <span className="text-slate-400">{memberIds.length} selecionado(s){memberIds.includes(currentUser.id) ? " (contando você)" : ""} · quem já está no grupo aparece primeiro</span>
                     <div className="flex gap-3">
                       <button type="button" disabled={visiveis.length === 0 || todos} onClick={() => setMemberIds((prev) => Array.from(new Set([...prev, ...visiveis])))} className="font-medium text-[#7C3AED] disabled:opacity-40">Marcar todos</button>
                       <button type="button" disabled={!visiveis.some((id) => memberIds.includes(id))} onClick={() => setMemberIds((prev) => prev.filter((id) => !visiveis.includes(id)))} className="font-medium text-[#7C3AED] disabled:opacity-40">Desmarcar todos</button>
@@ -221,9 +221,11 @@ export default function GroupSettingsModal({ groupId, isAdm, onClose, onUpdated 
                   </div>
                 );
               })()}
-              <div className="flex flex-col gap-1 mb-5 max-h-48 overflow-y-auto">
+              <div className="flex flex-col gap-1 mb-5 max-h-80 overflow-y-auto">
                 {operators
                   .filter((op) => op.name.toLowerCase().includes(memberFilter.toLowerCase()))
+                  .slice()
+                  .sort((x, y) => (group.memberIds.includes(y.id) ? 1 : 0) - (group.memberIds.includes(x.id) ? 1 : 0) || x.name.localeCompare(y.name))
                   .map((op) => (
                     <label key={op.id} className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer">
                       <input type="checkbox" checked={memberIds.includes(op.id)} onChange={() => toggle(op.id)} className="accent-[#7C3AED]" />
@@ -231,7 +233,7 @@ export default function GroupSettingsModal({ groupId, isAdm, onClose, onUpdated 
                         {op.name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase()}
                       </div>
                       <span className="text-sm text-slate-700 flex items-center gap-1">
-                        {op.name}
+                        {op.name}{op.active === false && <span className="text-[10px] text-slate-400"> (inativo)</span>}
                         {op.role === "admin" && <ShieldCheck size={12} className="text-[#7C3AED]" />}
                       </span>
                     </label>
